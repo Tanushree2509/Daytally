@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Daytally</title>
+  <style>
+    body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }
+    .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin: 12px 0; }
+  </style>
+</head>
+<body>
+  <h1>Daytally</h1>
+  <p>Talk once a day. Track money, habits and goals in your language.</p>
+  <div class="card">
+    <h3>Hi {{ user.name }}</h3>
+    <p>Food delivery limit: ₹{{ user.food_limit }}</p>
+  </div>
+  <div class="card">🎙 Evening check-in: coming Day 2</div>
+  <div class="card">☀️ Morning brief: coming Day 3</div>
+</body>
+</html>
