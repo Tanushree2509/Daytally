@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Daytally – Evening check-in</title>
+  <style>
+    body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }
+    .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin: 12px 0; }
+    #recordBtn { font-size: 20px; padding: 16px 28px; border-radius: 40px; border: none;
+                 background: #ef6c2f; color: white; cursor: pointer; }
+    #recordBtn.recording { background: #c62828; }
+    textarea { width: 100%; height: 70px; }
+    .error { color: #c62828; }
+  </style>
+</head>
+<body>
+  <a href="/">← Home</a>
+  <h1>🎙 Evening check-in</h1>
+  <p>Tell me about your day in any language: what you spent, gym, study, tomorrow's task. (Max 30 seconds)</p>
+
+  <button id="recordBtn">🎙 Start check-in</button>
+  <p id="status"></p>
+
+  <div class="card">
+    <b>Or type it (for testing)</b>
+    <textarea id="typed" placeholder="Aaj Swiggy pe 340 gaye, auto 60, gym nahi gayi, do ghante padhai ki. Kal subah 7 baje gym jaana hai."></textarea>
+    <select id="lang">
+      <option value="hi-IN">Hindi</option>
+      <option value="kn-IN">Kannada</option>
+      <option value="en-IN">English</option>
+      <option value="ta-IN">Tamil</option>
+    </select>
+    <button id="typedBtn">Send</button>
+  </div>
+
+  <div id="result"></div>
+
+  <script>
+    const btn = document.getElementById("recordBtn");
+    const statusText = document.getElementById("status");
+    const result = document.getElementById("result");
+    let recorder, chunks = [], timer;
+
+    btn.onclick = async () => {
+      // second click = stop
+      if (recorder && recorder.state === "recording") {
+        recorder.stop();
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recorder = new MediaRecorder(stream);
+      chunks = [];
+      recorder.ondataavailable = e => chunks.push(e.data);
+      recorder.onstop = () => {
+        clearTimeout(timer);
+        stream.getTracks().forEach(t => t.stop());
+        btn.textContent = "🎙 Start check-in";
+        btn.classList.remove("recording");
+        const blob = new Blob(chunks, { type: "audio/webm" });
+        const form = new FormData();
+        form.append("audio", blob, "checkin.webm");
+        send(form);
+      };
+      recorder.start();
+      btn.textContent = "⏹ Stop";
+      btn.classList.add("recording");
+      statusText.textContent = "Listening...";
+      timer = setTimeout(() => recorder.stop(), 29000); // Saaras limit is 30s
+    };
+
+    document.getElementById("typedBtn").onclick = () => {
+      const typed = document.getElementById("typed");
+      const form = new FormData();
+      form.append("text", typed.value || typed.placeholder);
+      form.append("lang", document.getElementById("lang").value);
+      send(form);
+    };
+
+    async function send(form) {
+      statusText.textContent = "Thinking...";
+      result.innerHTML = "";
+      try {
+        const res = await fetch("/api/checkin", { method: "POST", body: form });
+        const data = await res.json();
+        statusText.textContent = "";
+
+        if (data.error) {
+          result.innerHTML = `<p class="error">${data.error}</p>`;
+          return;
+        }
+
+        const r = data.records;
+        let html = `<div class="card"><b>You said</b> (${data.language}):<br>${data.transcript}</div>`;
+        html += `<div class="card"><b>Logged</b><ul>`;
+        (r.spends || []).forEach(s => html += `<li>💸 ${s.category}: ₹${s.amount} ${s.note ? "(" + s.note + ")" : ""}</li>`);
+        (r.habits || []).forEach(h => html += `<li>${h.done ? "✅" : "❌"} ${h.name}</li>`);
+        if (r.study_hours) html += `<li>📚 Study: ${r.study_hours} h</li>`;
+        if (r.work_hours) html += `<li>💼 Work: ${r.work_hours} h</li>`;
+        if (r.tomorrow_task) html += `<li>⭐ Tomorrow: ${r.tomorrow_task}</li>`;
+        html += `</ul></div>`;
+        html += `<div class="card"><b>Daytally:</b> ${data.reply}</div>`;
+        result.innerHTML = html;
+
+        new Audio("data:audio/wav;base64," + data.audio).play();
+      } catch (err) {
+        statusText.textContent = "";
+        result.innerHTML = `<p class="error">Something went wrong. Check the terminal.</p>`;
+      }
+    }
+  </script>
+</body>
+</html>

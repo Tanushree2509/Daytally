@@ -10,11 +10,36 @@
 <body>
   <h1>Daytally</h1>
   <p>Talk once a day. Track money, habits and goals in your language.</p>
+
   <div class="card">
     <h3>Hi {{ user.name }}</h3>
     <p>Food delivery limit: ₹{{ user.food_limit }}</p>
   </div>
-  <div class="card">🎙 Evening check-in: coming Day 2</div>
+
+  <div class="card">
+    <a href="/checkin">🎙 Evening check-in →</a>
+  </div>
+
+  <div class="card">
+    <h3>Today</h3>
+    {% if entries %}
+      <ul>
+      {% for e in entries %}
+        <li>
+          {% if e.kind == 'spend' %}💸 {{ e.category }}: ₹{{ e.amount }} {{ e.note }}
+          {% elif e.kind == 'habit' %}{% if e.amount == 1 %}✅{% else %}❌{% endif %} {{ e.category }}
+          {% elif e.kind == 'study' %}📚 Study {{ e.hours }} h
+          {% elif e.kind == 'work' %}💼 Work {{ e.hours }} h
+          {% elif e.kind == 'task' %}⭐ Tomorrow: {{ e.note }}
+          {% endif %}
+        </li>
+      {% endfor %}
+      </ul>
+    {% else %}
+      <p>No check-in yet today.</p>
+    {% endif %}
+  </div>
+
   <div class="card">☀️ Morning brief: coming Day 3</div>
 </body>
 </html>
