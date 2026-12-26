@@ -5,6 +5,7 @@
   <style>
     body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }
     .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin: 12px 0; }
+    .warn { border-color: #ef6c2f; background: #fff4ee; }
     #recordBtn { font-size: 20px; padding: 16px 28px; border-radius: 40px; border: none;
                  background: #ef6c2f; color: white; cursor: pointer; }
     #recordBtn.recording { background: #c62828; }
@@ -22,7 +23,7 @@
 
   <div class="card">
     <b>Or type it (for testing)</b>
-    <textarea id="typed" placeholder="Aaj Swiggy pe 340 gaye, auto 60, gym nahi gayi, do ghante padhai ki. Kal subah 7 baje gym jaana hai."></textarea>
+    <textarea id="typed" placeholder="Aaj raat 11 baje Swiggy pe 340 gaye, auto 60, gym nahi gayi, do ghante padhai ki. Kal subah 7 baje gym jaana hai."></textarea>
     <select id="lang">
       <option value="hi-IN">Hindi</option>
       <option value="kn-IN">Kannada</option>
@@ -41,7 +42,6 @@
     let recorder, chunks = [], timer;
 
     btn.onclick = async () => {
-      // second click = stop
       if (recorder && recorder.state === "recording") {
         recorder.stop();
         return;
@@ -97,6 +97,11 @@
         if (r.work_hours) html += `<li>💼 Work: ${r.work_hours} h</li>`;
         if (r.tomorrow_task) html += `<li>⭐ Tomorrow: ${r.tomorrow_task}</li>`;
         html += `</ul></div>`;
+
+        (data.warnings || []).forEach(w => {
+          html += `<div class="card warn">⚠️ ₹${w.amount} on ${w.category} ${w.note ? "(" + w.note + ")" : ""} looks like an impulse spend (Prism: ${w.probability}% sure).</div>`;
+        });
+        html += `<div class="card">🍔 Food delivery this month: ₹${data.food_spent} of ₹${data.food_limit}</div>`;
         html += `<div class="card"><b>Daytally:</b> ${data.reply}</div>`;
         result.innerHTML = html;
 

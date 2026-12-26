@@ -2,24 +2,57 @@
 <html>
 <head>
   <title>Daytally</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
-    body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }
+    body { font-family: sans-serif; max-width: 700px; margin: 40px auto; padding: 0 16px; }
     .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin: 12px 0; }
+    .row { display: flex; gap: 12px; }
+    .row .card { flex: 1; text-align: center; }
+    .big { font-size: 28px; font-weight: bold; }
+    .meter { background: #eee; border-radius: 8px; height: 18px; overflow: hidden; }
+    .fill { height: 100%; }
+    .btn { display: inline-block; padding: 12px 20px; border-radius: 30px; background: #ef6c2f;
+           color: white; text-decoration: none; margin-right: 8px; }
   </style>
 </head>
 <body>
   <h1>Daytally</h1>
-  <p>Talk once a day. Track money, habits and goals in your language.</p>
+  <p>Hi {{ user.name }}. Talk once a day. Track money, habits and goals in your language.</p>
 
+  <a class="btn" href="/checkin">🎙 Evening check-in</a>
+  <a class="btn" href="/brief">☀️ Morning brief</a>
+
+  <!-- food delivery limit meter -->
   <div class="card">
-    <h3>Hi {{ user.name }}</h3>
-    <p>Food delivery limit: ₹{{ user.food_limit }}</p>
+    <h3>🍔 Food delivery this month</h3>
+    <p>₹{{ stats.food_spent | round | int }} of ₹{{ stats.food_limit }} · ₹{{ stats.food_left | round | int }} left</p>
+    {% if stats.food_percent >= 100 %}{% set color = '#c62828' %}
+    {% elif stats.food_percent >= 80 %}{% set color = '#ef6c2f' %}
+    {% else %}{% set color = '#2e7d32' %}{% endif %}
+    <div class="meter"><div class="fill" style="width: {{ stats.food_percent }}%; background: {{ color }};"></div></div>
   </div>
 
-  <div class="card">
-    <a href="/checkin">🎙 Evening check-in →</a>
+  <!-- streaks -->
+  <div class="row">
+    {% for name, days in stats.streaks.items() %}
+      <div class="card">
+        <div class="big">🔥 {{ days }}</div>
+        <div>{{ name }} streak (days)</div>
+      </div>
+    {% endfor %}
   </div>
 
+  <!-- spend by category -->
+  <div class="card">
+    <h3>💸 Spend this month: ₹{{ stats.month_total | round | int }}</h3>
+    {% if stats.categories %}
+      <canvas id="spendChart" height="220"></canvas>
+    {% else %}
+      <p>No spends yet this month.</p>
+    {% endif %}
+  </div>
+
+  <!-- today's log -->
   <div class="card">
     <h3>Today</h3>
     {% if entries %}
@@ -40,6 +73,18 @@
     {% endif %}
   </div>
 
-  <div class="card">☀️ Morning brief: coming Day 3</div>
+  {% if stats.categories %}
+  <script>
+    const categories = {{ stats.categories | tojson }};
+    new Chart(document.getElementById("spendChart"), {
+      type: "doughnut",
+      data: {
+        labels: Object.keys(categories),
+        datasets: [{ data: Object.values(categories) }]
+      },
+      options: { plugins: { legend: { position: "right" } } }
+    });
+  </script>
+  {% endif %}
 </body>
 </html>
