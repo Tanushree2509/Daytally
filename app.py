@@ -211,7 +211,7 @@ def brief_facts(conn, stats):
     for name, days in stats["streaks"].items():
         if days > 0:
             facts.append(f"{name} streak: {days} days")
-        if stats["food_left"] >= 0:
+    if stats["food_left"] >= 0:
         facts.append(f"Food delivery left this month: ₹{stats['food_left']:.0f} of ₹{stats['food_limit']}")
     else:
         facts.append(f"Food delivery is OVER this month's ₹{stats['food_limit']} limit by ₹{-stats['food_left']:.0f}")
