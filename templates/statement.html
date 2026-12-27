@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Daytally – Import statement</title>
+  <style>
+    body { font-family: sans-serif; max-width: 650px; margin: 40px auto; padding: 0 16px; }
+    .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin: 12px 0; }
+    .good { border-color: #2e7d32; background: #f1f8f1; }
+    .tip { border-color: #ef6c2f; background: #fff4ee; }
+    .error { color: #c62828; }
+    table { width: 100%; border-collapse: collapse; }
+    td { padding: 6px; border-bottom: 1px solid #eee; }
+    td.n { text-align: right; }
+    button { padding: 10px 20px; border-radius: 30px; border: none; background: #ef6c2f; color: white; cursor: pointer; }
+    audio { width: 100%; }
+  </style>
+</head>
+<body>
+  <a href="/">← Home</a>
+  <h1>📄 Import a statement</h1>
+  <p>Upload a bank or UPI statement PDF. Daytally reads every transaction, fills in spends you forgot to mention,
+     and replaces your spoken numbers with the real ones, so nothing is counted twice.</p>
+
+  <form class="card" method="POST" enctype="multipart/form-data" onsubmit="document.getElementById('wait').style.display='block'">
+    <p><input type="file" name="pdf" accept="application/pdf" required></p>
+    <p>Speak the tip in:
+      <select name="lang">
+        {% for code in ['hi-IN', 'kn-IN', 'en-IN', 'ta-IN'] %}
+          <option value="{{ code }}" {% if code == lang %}selected{% endif %}>{{ languages[code] }}</option>
+        {% endfor %}
+      </select>
+    </p>
+    <button type="submit">Import</button>
+    <p>No statement handy? <a href="/static/sample_statement.pdf" download>Download a sample (fake data)</a></p>
+    <p id="wait" style="display:none">⏳ Reading your statement with Sarvam Document AI… this can take up to a minute.</p>
+  </form>
+
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+  {% if result %}
+    <div class="card good">
+      ✅ Read <b>{{ result.found }}</b> spends from {{ result.first }} to {{ result.last }}.<br>
+      🔎 <b>{{ result.missed }}</b> of them you hadn't mentioned in your check-ins.<br>
+      🔁 Replaced <b>{{ result.replaced }}</b> spoken entries with the real figures.
+    </div>
+
+    <div class="card tip">
+      <b>💡 One way to save</b>
+      <audio controls autoplay src="data:audio/wav;base64,{{ audio }}"></audio>
+      <p>{{ tip }}</p>
+      {% if tip != tip_en %}<p style="color:#777">{{ tip_en }}</p>{% endif %}
+    </div>
+
+    <div class="card">
+      <b>Where the money went this month: ₹{{ stats.month_total | round | int }}</b>
+      <table>
+        {% for cat, total in stats.categories.items() %}
+          <tr><td>{{ cat }}</td><td class="n">₹{{ total | round | int }}</td></tr>
+        {% endfor %}
+      </table>
+      <p><a href="/">See it on the dashboard →</a></p>
+    </div>
+  {% endif %}
+</body>
+</html>

@@ -102,7 +102,7 @@
           html += `<div class="card warn">⚠️ ₹${w.amount} on ${w.category} ${w.note ? "(" + w.note + ")" : ""} looks like an impulse spend (Prism: ${w.probability}% sure).</div>`;
         });
         html += `<div class="card">🍔 Food delivery this month: ₹${data.food_spent} of ₹${data.food_limit}</div>`;
-        html += `<div class="card"><b>Daytally:</b> ${data.reply}</div>`;
+        html += `<div class="card"><b>Daytally:</b> ${data.reply} ${data.warning_text || ""}</div>`;
         result.innerHTML = html;
 
         new Audio("data:audio/wav;base64," + data.audio).play();
