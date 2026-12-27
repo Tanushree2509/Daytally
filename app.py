@@ -211,7 +211,10 @@ def brief_facts(conn, stats):
     for name, days in stats["streaks"].items():
         if days > 0:
             facts.append(f"{name} streak: {days} days")
-    facts.append(f"Food delivery left this month: ₹{stats['food_left']:.0f} of ₹{stats['food_limit']}")
+        if stats["food_left"] >= 0:
+        facts.append(f"Food delivery left this month: ₹{stats['food_left']:.0f} of ₹{stats['food_limit']}")
+    else:
+        facts.append(f"Food delivery is OVER this month's ₹{stats['food_limit']} limit by ₹{-stats['food_left']:.0f}")
     facts.append(f"First task today: {task['note'] if task else 'none set'}")
     return facts
 
@@ -443,8 +446,11 @@ def api_checkin():
     warning_text = ""
     if warnings:
         w = warnings[0]
-        warning_text = (f"Careful: the {w['amount']:.0f} rupee {w['category']} spend looks like an impulse spend. "
-                        f"You have {stats['food_left']:.0f} rupees left for food delivery this month.")
+        if stats["food_left"] >= 0:
+            left = f"You have {stats['food_left']:.0f} rupees left for food delivery this month."
+        else:
+            left = f"You are {-stats['food_left']:.0f} rupees over your food delivery limit this month."
+        warning_text = f"Careful: the {w['amount']:.0f} rupee {w['category']} spend looks like an impulse spend. {left}"
         warning_text = translate(warning_text, lang)
 
     reply = data.get("reply") or "Logged."

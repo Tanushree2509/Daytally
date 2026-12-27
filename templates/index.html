@@ -26,7 +26,9 @@
   <!-- food delivery limit meter -->
   <div class="card">
     <h3>🍔 Food delivery this month</h3>
-    <p>₹{{ stats.food_spent | round | int }} of ₹{{ stats.food_limit }} · ₹{{ stats.food_left | round | int }} left</p>
+    <p>₹{{ stats.food_spent | round | int }} of ₹{{ stats.food_limit }} ·
+    {% if stats.food_left >= 0 %}₹{{ stats.food_left | round | int }} left
+    {% else %}<b style="color:#c62828">₹{{ (-stats.food_left) | round | int }} over the limit</b>{% endif %}</p>
     {% if stats.food_percent >= 100 %}{% set color = '#c62828' %}
     {% elif stats.food_percent >= 80 %}{% set color = '#ef6c2f' %}
     {% else %}{% set color = '#2e7d32' %}{% endif %}
