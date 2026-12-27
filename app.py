@@ -37,12 +37,12 @@ Rules:
 - note is the shop or item in English, e.g. Swiggy, auto
 - habit names in lowercase English, e.g. gym, reading, walk
 - use 0, "" or [] for anything not mentioned
-- reply: 1 or 2 short sentences confirming what you logged, in the same language the person used"""
+- reply: 1 or 2 short sentences confirming what you logged, speaking to the person as "you", in the same language the person used
 
 BRIEF_PROMPT = """You write a short spoken morning brief for a personal assistant app called Daytally.
 Write it in {language}. About 70 to 90 words, around 40 seconds when read aloud.
 Use ONLY the facts given. Do not invent any numbers.
-Order: yesterday's numbers, streaks, money left against the limit, and end with "First thing today: <task>".
+Order: yesterday's numbers, streaks, money left against the limit, and end with the first task for today, all in {language}.
 If no task is set, suggest one small first step based on the facts.
 Warm and encouraging, like a friend. Plain text only: no emojis, no bullet points, no markdown."""
 
