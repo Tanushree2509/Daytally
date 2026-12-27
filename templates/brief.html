@@ -7,7 +7,7 @@
     body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }
     .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin: 12px 0; }
     .brief { font-size: 18px; line-height: 1.6; }
-    .langs a { margin-right: 10px; }
+    .langs a { margin-right: 10px; display: inline-block; margin-bottom: 6px; }
     audio { width: 100%; }
   </style>
 </head>
@@ -16,10 +16,8 @@
   <h1>☀️ Good morning</h1>
 
   <p class="langs">Language:
-    {% for code, name in languages.items() %}
-      {% if code in ['hi-IN', 'kn-IN', 'en-IN', 'ta-IN'] %}
-        <a href="/brief?lang={{ code }}">{% if code == lang %}<b>{{ name }}</b>{% else %}{{ name }}{% endif %}</a>
-      {% endif %}
+    {% for code, label in labels.items() %}
+      <a href="/brief?lang={{ code }}">{% if code == lang %}<b>{{ label }}</b>{% else %}{{ label }}{% endif %}</a>
     {% endfor %}
   </p>
 

@@ -17,7 +17,7 @@
 <body>
   <a href="/">← Home</a>
   <h1>🎙 Evening check-in</h1>
-  <p>Tell me about your day in any language: what you spent, gym, study, tomorrow's task. (Max 30 seconds)</p>
+  <p>Tell me about your day in any of 10 Indian languages or English: what you spent, gym, study, tomorrow's task. (Max 30 seconds)</p>
 
   <button id="recordBtn">🎙 Start check-in</button>
   <p id="status"></p>
@@ -26,10 +26,9 @@
     <b>Or type it (for testing)</b>
     <textarea id="typed" placeholder="Aaj raat 11 baje Swiggy pe 340 gaye, auto 60, gym nahi gayi, do ghante padhai ki. Kal subah 7 baje gym jaana hai."></textarea>
     <select id="lang">
-      <option value="hi-IN">Hindi</option>
-      <option value="kn-IN">Kannada</option>
-      <option value="en-IN">English</option>
-      <option value="ta-IN">Tamil</option>
+      {% for code, label in labels.items() %}
+        <option value="{{ code }}" {% if code == 'hi-IN' %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
     </select>
     <button id="typedBtn">Send</button>
   </div>
@@ -37,6 +36,12 @@
   <div id="result"></div>
 
   <script>
+    // example sentence for the chosen language
+    const samples = {{ samples | tojson }};
+    const langSelect = document.getElementById("lang");
+    const typedBox = document.getElementById("typed");
+    langSelect.onchange = () => { typedBox.placeholder = samples[langSelect.value] || ""; };
+
     const btn = document.getElementById("recordBtn");
     const statusText = document.getElementById("status");
     const result = document.getElementById("result");

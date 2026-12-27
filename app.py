@@ -22,8 +22,34 @@ LANG_NAMES = {"hi-IN": "Hindi", "kn-IN": "Kannada", "en-IN": "English", "ta-IN":
               "te-IN": "Telugu", "mr-IN": "Marathi", "bn-IN": "Bengali", "gu-IN": "Gujarati",
               "ml-IN": "Malayalam", "pa-IN": "Punjabi", "od-IN": "Odia"}
 
+# shown in the language menus: English + all 10 Indian languages that Saaras, Bulbul and Mayura share
+LANG_LABELS = {"en-IN": "English",
+               "hi-IN": "हिन्दी · Hindi",
+               "bn-IN": "বাংলা · Bengali",
+               "gu-IN": "ગુજરાતી · Gujarati",
+               "kn-IN": "ಕನ್ನಡ · Kannada",
+               "ml-IN": "മലയാളം · Malayalam",
+               "mr-IN": "मराठी · Marathi",
+               "od-IN": "ଓଡ଼ିଆ · Odia",
+               "pa-IN": "ਪੰਜਾਬੀ · Punjabi",
+               "ta-IN": "தமிழ் · Tamil",
+               "te-IN": "తెలుగు · Telugu"}
+
+# example check-ins for the typed test box, one per language
+SAMPLES = {"hi-IN": "Aaj raat 11 baje Swiggy pe 340 gaye, auto 60, gym nahi gayi, do ghante padhai ki. Kal subah 7 baje gym jaana hai.",
+           "en-IN": "Spent 340 rupees on a Swiggy order at 11 tonight, 60 on an auto, skipped the gym and studied for 2 hours.",
+           "bn-IN": "আজ খাবারে ২০০ টাকা খরচ করেছি, জিমে গিয়েছিলাম আর ২ ঘণ্টা পড়াশোনা করেছি।",
+           "gu-IN": "આજે જમવા પર 200 રૂપિયા ખર્ચ્યા, જીમ ગઈ અને 2 કલાક અભ્યાસ કર્યો.",
+           "kn-IN": "ಇವತ್ತು ಊಟಕ್ಕೆ 200 ರೂಪಾಯಿ ಖರ್ಚು ಮಾಡಿದೆ, ಜಿಮ್‌ಗೆ ಹೋದೆ, 2 ಗಂಟೆ ಓದಿದೆ.",
+           "ml-IN": "ഇന്ന് ഭക്ഷണത്തിന് 200 രൂപ ചെലവാക്കി, ജിമ്മിൽ പോയി, 2 മണിക്കൂർ പഠിച്ചു.",
+           "mr-IN": "आज जेवणावर 200 रुपये खर्च केले, जिमला गेले आणि 2 तास अभ्यास केला.",
+           "od-IN": "ଆଜି ଖାଇବାରେ 200 ଟଙ୍କା ଖର୍ଚ୍ଚ କଲି, ଜିମ୍ ଗଲି ଏବଂ 2 ଘଣ୍ଟା ପଢ଼ିଲି।",
+           "pa-IN": "ਅੱਜ ਖਾਣੇ 'ਤੇ 200 ਰੁਪਏ ਖਰਚੇ, ਜਿਮ ਗਈ ਅਤੇ 2 ਘੰਟੇ ਪੜ੍ਹਾਈ ਕੀਤੀ।",
+           "ta-IN": "இன்று சாப்பாட்டுக்கு 200 ரூபாய் செலவு செய்தேன், ஜிம் போனேன், 2 மணி நேரம் படித்தேன்.",
+           "te-IN": "ఈరోజు భోజనానికి 200 రూపాయలు ఖర్చు చేశాను, జిమ్‌కి వెళ్ళాను, 2 గంటలు చదివాను."}
+
 SYSTEM_PROMPT = """You turn a person's daily check-in into JSON.
-The text may be in Hindi, Kannada, Tamil, English or a mix.
+The text may be in any Indian language (Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu), English, or a mix.
 Reply with ONLY this JSON and nothing else:
 {"spends":[{"category":"","amount":0,"note":""}],
  "habits":[{"name":"","done":true}],
@@ -587,7 +613,7 @@ def home():
 
 @app.route("/checkin")
 def checkin():
-    return render_template("checkin.html")
+    return render_template("checkin.html", labels=LANG_LABELS, samples=SAMPLES)
 
 
 @app.route("/api/checkin", methods=["POST"])
@@ -658,7 +684,7 @@ def brief():
     text = ask_text(prompt, "\n".join(facts))
     audio = text_to_speech(text, lang)
     return render_template("brief.html", facts=facts, text=text, audio=audio,
-                           lang=lang, languages=LANG_NAMES)
+                           lang=lang, languages=LANG_NAMES, labels=LANG_LABELS)
 
 
 @app.route("/statement", methods=["GET", "POST"])
@@ -667,7 +693,7 @@ def statement():
     user = conn.execute("SELECT * FROM users WHERE id=1").fetchone()
     conn.close()
     lang = request.form.get("lang", user["language"])
-    page = {"languages": LANG_NAMES, "lang": lang, "result": None, "error": None}
+    page = {"languages": LANG_NAMES, "labels": LANG_LABELS, "lang": lang, "result": None, "error": None}
 
     if request.method == "GET":
         return render_template("statement.html", **page)
@@ -765,7 +791,8 @@ def quiz():
     conn.close()
 
     lang = request.args.get("lang", user["language"])
-    page = {"step": step, "questions": [], "questions_json": [], "lang": lang, "languages": LANG_NAMES}
+    page = {"step": step, "questions": [], "questions_json": [], "lang": lang, "languages": LANG_NAMES,
+            "labels": LANG_LABELS}
     if step is None:
         return render_template("quiz.html", **page)
 

@@ -10,7 +10,7 @@ Built for the Sarvam Year-End Hackathon (Dec 25–30, 2026) · Track: Open Initi
 ---
 
 ## The idea
-At night you speak for 30 seconds in Hindi, Kannada, English or a mix about how your day went. Daytally turns it into records (spends, habits, study hours, tomorrow's task). In the morning it tells you, out loud, how you're doing and what to do first.
+At night you speak for 30 seconds in any of **10 Indian languages**, English, or a mix about how your day went. Daytally turns it into records (spends, habits, study hours, tomorrow's task). In the morning it tells you, out loud, how you're doing and what to do first.
 
 **Core loop**
 1. **Evening check-in:** speak for 30 seconds in any language.
@@ -33,11 +33,11 @@ Daytally logs: food delivery ₹340, travel ₹60, gym missed, study 2 h, tomorr
 |---|---|
 | [Dashboard](https://daytally.onrender.com) | Spend by category, food-delivery limit meter, habit streaks |
 | [Evening check-in](https://daytally.onrender.com/checkin) | Press the mic and talk about your day, or click **Send** to try the example |
-| [Morning brief](https://daytally.onrender.com/brief) | Hear your brief; switch between Hindi, Kannada, English and Tamil |
+| [Morning brief](https://daytally.onrender.com/brief) | Hear your brief; switch between 10 Indian languages and English |
 | [Import statement](https://daytally.onrender.com/statement) | Upload a statement PDF, or use the [sample statement](https://daytally.onrender.com/static/sample_statement.pdf) (fake data) |
 
 ## Features
-- 🎙 **Voice check-in** in Hindi, Kannada, English, Tamil or a mix
+- 🎙 **Voice check-in** in 10 Indian languages, English, or a mix like Hinglish
 - 🧾 **Automatic logging** of spends, habits, study/work hours and tomorrow's task
 - ⚠️ **Impulse-spend check** with a calibrated probability, spoken in your language
 - 📊 **Dashboard:** spend by category, food-delivery limit meter, habit streaks
@@ -45,6 +45,16 @@ Daytally logs: food delivery ₹340, travel ₹60, gym missed, study 2 h, tomorr
 - 📄 **Statement import:** reads every transaction from a PDF, fills in forgotten spends, and replaces spoken numbers with real ones so nothing is counted twice
 - 💡 **One concrete saving tip** after each import, spoken aloud
 - 🎯 Goal coach with a daily plan and spoken quiz *(in progress)*
+
+## Languages
+Every part of Daytally works in **10 Indian languages + English**: the check-in (Saaras), the spoken replies, warnings and tips (Mayura + Bulbul), the morning brief and the quiz.
+
+| | | | | |
+|---|---|---|---|---|
+| हिन्दी Hindi | বাংলা Bengali | ગુજરાતી Gujarati | ಕನ್ನಡ Kannada | മലയാളം Malayalam |
+| मराठी Marathi | ଓଡ଼ିଆ Odia | ਪੰਜਾਬੀ Punjabi | தமிழ் Tamil | తెలుగు Telugu |
+
+On the check-in page, pick a language and click **Send** to try its example sentence, or just speak: Saaras detects the language by itself.
 
 ## Built on Sarvam
 Sarvam is the whole pipeline, not one API call: speech in, understanding, decisions, documents and speech out.
