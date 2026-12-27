@@ -44,7 +44,7 @@
     <div class="card">
       <h3>{{ g.goal.title }}</h3>
       <p>{{ g.done }} of {{ g.total }} steps done · deadline {{ g.goal.deadline }}</p>
-      <div class="meter"><div class="fill" style="width: {{ g.percent }}%;"></div></div>
+      <div class="meter"><meter value="{{ g.percent }}" min="0" max="100" style="width: 100%; height: 100%;"></meter></div>
       {% if g.late_by %}
         <p class="late">⚠️ At this pace you'll finish {{ g.late_by }} day{{ 's' if g.late_by > 1 }} after the deadline. Add a little time each day to catch up.</p>
       {% elif g.done < g.total %}

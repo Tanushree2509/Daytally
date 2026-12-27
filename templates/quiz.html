@@ -37,9 +37,9 @@
         <p><b>Q{{ loop.index }}.</b> {{ q.q }}</p>
         <audio controls src="data:audio/wav;base64,{{ q.audio }}"></audio>
         <p>
-          <button id="rec{{ loop.index0 }}" onclick="record({{ loop.index0 }})">🎙 Answer</button>
+          <button id="rec{{ loop.index0 }}" onclick="record(this)">🎙 Answer</button>
           or <input id="typed{{ loop.index0 }}" placeholder="type your answer">
-          <button onclick="sendTyped({{ loop.index0 }})">Send</button>
+          <button data-index="{{ loop.index0 }}" onclick="sendTyped(this.dataset.index)">Send</button>
         </p>
         <div id="res{{ loop.index0 }}"></div>
       </div>
@@ -49,8 +49,8 @@
   {% endif %}
 
   <script>
-    const questions = {{ questions_json | tojson }};
-    const lang = {{ lang | tojson }};
+    const questions = JSON.parse('{{ questions_json | tojson }}');
+    const quizLang = JSON.parse('{{ lang | tojson }}');
     let recorder = null, chunks = [], timer;
 
     async function record(i) {

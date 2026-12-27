@@ -34,7 +34,14 @@
     {% if stats.food_percent >= 100 %}{% set color = '#c62828' %}
     {% elif stats.food_percent >= 80 %}{% set color = '#ef6c2f' %}
     {% else %}{% set color = '#2e7d32' %}{% endif %}
-    <div class="meter"><div class="fill" style="width: {{ stats.food_percent }}%; background: {{ color }};"></div></div>
+    <div class="meter">
+      <div id="food-fill" class="fill" data-percent="{{ stats.food_percent }}" data-color="{{ color }}" style="width: 0%;"></div>
+    </div>
+    <script>
+      const foodFill = document.getElementById("food-fill");
+      foodFill.style.width = `${foodFill.dataset.percent}%`;
+      foodFill.style.background = foodFill.dataset.color;
+    </script>
   </div>
 
   <!-- goals -->
@@ -42,7 +49,7 @@
     <h3>🎯 Goals</h3>
     {% for g in goals %}
       <p><b>{{ g.goal.title }}</b> · {{ g.done }} of {{ g.total }} steps · deadline {{ g.goal.deadline }}</p>
-      <div class="meter"><div class="fill" style="width: {{ g.percent }}%; background: #2e7d32;"></div></div>
+      <div class="meter"><div class="fill" data-progress="{{ g.percent }}" style="width: 0%; background: #2e7d32;"></div></div>
       {% for s in g.today_steps %}
         {% if s.done %}
           <p>✅ Today: {{ s.step_text }}</p>
@@ -104,12 +111,12 @@
 
   {% if stats.categories %}
   <script>
-    const categories = {{ stats.categories | tojson }};
+    const spendCategories = JSON.parse('{{ stats.categories | tojson }}');
     new Chart(document.getElementById("spendChart"), {
       type: "doughnut",
       data: {
-        labels: Object.keys(categories),
-        datasets: [{ data: Object.values(categories) }]
+        labels: Object.keys(spendCategories),
+        datasets: [{ data: Object.values(spendCategories) }]
       },
       options: { plugins: { legend: { position: "right" } } }
     });

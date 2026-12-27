@@ -35,12 +35,13 @@
 
   <div id="result"></div>
 
+  <script id="language-samples" type="application/json">{{ samples | tojson }}</script>
   <script>
     // example sentence for the chosen language
-    const samples = {{ samples | tojson }};
+    const languageSamples = JSON.parse(document.getElementById("language-samples").textContent);
     const langSelect = document.getElementById("lang");
     const typedBox = document.getElementById("typed");
-    langSelect.onchange = () => { typedBox.placeholder = samples[langSelect.value] || ""; };
+    langSelect.onchange = () => { typedBox.placeholder = languageSamples[langSelect.value] || ""; };
 
     const btn = document.getElementById("recordBtn");
     const statusText = document.getElementById("status");
