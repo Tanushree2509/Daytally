@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Daytally – Quiz</title>
   <style>
     body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }
@@ -48,8 +49,8 @@
   {% endif %}
 
   <script>
-    const questions = {{ questions_json | tojson }};
-    const lang = {{ lang | tojson }};
+    const questions = JSON.parse('{{ questions_json | tojson }}');
+    const quizLang = "{{ lang }}";
     let recorder = null, chunks = [], timer;
 
     async function record(i) {
