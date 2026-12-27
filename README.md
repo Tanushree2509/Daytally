@@ -13,7 +13,7 @@ Built for the Sarvam Year-End Hackathon (Dec 25–30, 2026) · Track: Open Initi
 At night you speak for 30 seconds in any of **10 Indian languages**, English, or a mix about how your day went. Daytally turns it into records (spends, habits, study hours, tomorrow's task). In the morning it tells you, out loud, how you're doing and what to do first.
 
 **Core loop**
-1. **Evening check-in:** speak for 30 seconds in any language.
+1. **Evening check-in:** speak for 30 seconds (or up to 3 minutes) in any language.
 2. **Daytally logs it:** spends, habits, hours and tomorrow's top task become structured records.
 3. **Morning brief:** a short spoken summary covering yesterday's numbers, streaks, spending against your limit, and one thing to do first.
 
@@ -62,6 +62,7 @@ Sarvam is the whole pipeline, not one API call: speech in, understanding, decisi
 | Step | Sarvam product | What it does in Daytally |
 |---|---|---|
 | Hear the check-in | **Saaras** (speech-to-text) | Turns a voice note in any Indian language, or a mix, into text |
+| Hear long check-ins | **Sarvam Dictate** | Check-ins longer than 30 seconds (up to 3 minutes) go to a Dictate job, which returns clean text with brand names like Swiggy spelled right |
 | Understand it | **Sarvam 105B** (LLM) | Pulls out spends, habits, hours and tasks as JSON; categorises transactions; writes the brief and saving tip |
 | Judge a spend | **Sarvam Prism** (decisions) | Answers "Is this an impulse spend?" with a probability, so warnings are calibrated, not guessed |
 | Read a statement | **Document AI** | Extracts every transaction from a bank/UPI statement PDF |
@@ -74,7 +75,7 @@ Sarvam is the whole pipeline, not one API call: speech in, understanding, decisi
 
 ## How it works
 ```
-Evening:   Mic → Saaras → Sarvam 105B → JSON → SQLite
+Evening:   Mic → Saaras (≤30 s) or Dictate (longer) → Sarvam 105B → JSON → SQLite
                                        ↓
                             Sarvam Prism (impulse?) → Mayura → Bulbul → spoken reply
 

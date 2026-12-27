@@ -17,7 +17,7 @@
 <body>
   <a href="/">← Home</a>
   <h1>🎙 Evening check-in</h1>
-  <p>Tell me about your day in any of 10 Indian languages or English: what you spent, gym, study, tomorrow's task. (Max 30 seconds)</p>
+  <p>Tell me about your day in any of 10 Indian languages or English: what you spent, gym, study, tomorrow's task. (Up to 3 minutes: short check-ins use Saaras, longer ones use Sarvam Dictate)</p>
 
   <button id="recordBtn">🎙 Start check-in</button>
   <p id="status"></p>
@@ -45,7 +45,7 @@
     const btn = document.getElementById("recordBtn");
     const statusText = document.getElementById("status");
     const result = document.getElementById("result");
-    let recorder, chunks = [], timer;
+    let recorder, chunks = [], timer, ticker, startTime;
 
     btn.onclick = async () => {
       if (recorder && recorder.state === "recording") {
@@ -58,19 +58,27 @@
       recorder.ondataavailable = e => chunks.push(e.data);
       recorder.onstop = () => {
         clearTimeout(timer);
+        clearInterval(ticker);
+        const seconds = (Date.now() - startTime) / 1000;
         stream.getTracks().forEach(t => t.stop());
         btn.textContent = "🎙 Start check-in";
         btn.classList.remove("recording");
         const blob = new Blob(chunks, { type: "audio/webm" });
         const form = new FormData();
         form.append("audio", blob, "checkin.webm");
-        send(form);
+        form.append("seconds", seconds.toFixed(1));
+        send(form, seconds > 28 ? "Thinking... (long check-in, Sarvam Dictate is reading it)" : "Thinking...");
       };
       recorder.start();
       btn.textContent = "⏹ Stop";
       btn.classList.add("recording");
-      statusText.textContent = "Listening...";
-      timer = setTimeout(() => recorder.stop(), 29000); // Saaras limit is 30s
+      startTime = Date.now();
+      statusText.textContent = "Listening... 0:00";
+      ticker = setInterval(() => {
+        const s = Math.floor((Date.now() - startTime) / 1000);
+        statusText.textContent = `Listening... ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} / 3:00`;
+      }, 1000);
+      timer = setTimeout(() => recorder.stop(), 180000); // stop at 3 minutes
     };
 
     document.getElementById("typedBtn").onclick = () => {
@@ -81,8 +89,8 @@
       send(form);
     };
 
-    async function send(form) {
-      statusText.textContent = "Thinking...";
+    async function send(form, message = "Thinking...") {
+      statusText.textContent = message;
       result.innerHTML = "";
       try {
         const res = await fetch("/api/checkin", { method: "POST", body: form });
@@ -95,7 +103,7 @@
         }
 
         const r = data.records;
-        let html = `<div class="card"><b>You said</b> (${data.language}):<br>${data.transcript}</div>`;
+        let html = `<div class="card"><b>You said</b> (${data.language}${data.heard_by ? ", heard by " + data.heard_by : ""}):<br>${data.transcript}</div>`;
         html += `<div class="card"><b>Logged</b><ul>`;
         (r.spends || []).forEach(s => html += `<li>💸 ${s.category}: ₹${s.amount} ${s.note ? "(" + s.note + ")" : ""}</li>`);
         (r.habits || []).forEach(h => html += `<li>${h.done ? "✅" : "❌"} ${h.name}</li>`);

@@ -405,6 +405,33 @@ def speech_to_text(path):
     return result.transcript, result.language_code
 
 
+# words Dictate should spell our way in long check-ins
+DICTATE_WORDS = [{"word": w} for w in ["Swiggy", "Zomato", "Blinkit", "Zepto", "Uber", "Ola", "Rapido",
+                                          "Netflix", "Amazon", "Flipkart", "PhonePe", "Paytm", "UPI", "gym"]]
+
+
+def long_speech_to_text(path):
+    """Dictate: check-ins longer than 30 seconds (up to 3 minutes) -> (text, detected language)"""
+    with open(path, "rb") as f:
+        job = client.dictate.jobs.create(file=("checkin.webm", f, "audio/webm"), language_code="auto",
+                                         mode="codemix", style={"preset": "clean"}, vocabulary=DICTATE_WORDS)
+    try:
+        for _ in range(60):  # wait up to 2 minutes
+            result = client.dictate.jobs.get(job.job_id)
+            if result.job_state == "Completed":
+                lang = result.result.language_code or "en-IN"
+                return result.result.text, lang.replace("or-IN", "od-IN")  # Dictate calls Odia or-IN
+            if result.job_state == "Failed":
+                raise RuntimeError(result.error.code if result.error else "Dictate failed")
+            time.sleep(2)
+        raise RuntimeError("Dictate took too long")
+    finally:
+        try:
+            client.dictate.jobs.delete(job.job_id)  # don't keep the recording on Sarvam's side
+        except Exception:
+            pass
+
+
 def ask_json(system_prompt, text):
     """Sarvam 105B: returns the JSON object in its reply. Tries twice if the JSON is broken."""
     for attempt in range(2):
@@ -619,9 +646,20 @@ def checkin():
 @app.route("/api/checkin", methods=["POST"])
 def api_checkin():
     # voice from the mic, or typed text (handy for testing)
+    heard_by = None
     if "audio" in request.files:
         request.files["audio"].save("checkin.webm")
-        transcript, lang = speech_to_text("checkin.webm")
+        seconds = float(request.form.get("seconds") or 0)
+        try:
+            if seconds > 28:
+                transcript, lang = long_speech_to_text("checkin.webm")  # Dictate: long check-ins
+                heard_by = "Dictate"
+            else:
+                transcript, lang = speech_to_text("checkin.webm")  # Saaras: up to 30 seconds
+                heard_by = "Saaras"
+        except Exception as e:
+            print("speech error:", e)
+            return jsonify({"error": "Sorry, I couldn't hear that clearly. Please try again."}), 500
     else:
         transcript = request.form.get("text", "")
         lang = request.form.get("lang", "en-IN")
@@ -666,7 +704,7 @@ def api_checkin():
     reply = data.get("reply") or "Logged."
     audio = text_to_speech((reply + " " + warning_text).strip(), lang)
 
-    return jsonify({"transcript": transcript, "language": lang, "records": data,
+    return jsonify({"transcript": transcript, "language": lang, "records": data, "heard_by": heard_by,
                     "reply": reply, "warning_text": warning_text, "audio": audio,
                     "warnings": warnings,
                     "food_spent": round(stats["food_spent"]), "food_limit": stats["food_limit"]})
