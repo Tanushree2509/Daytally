@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Daytally – Quiz</title>
+  <style>
+    body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }
+    .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin: 12px 0; }
+    .correct { border-color: #2e7d32; background: #f1f8f1; }
+    .partly { border-color: #ef6c2f; background: #fff4ee; }
+    .wrong { border-color: #c62828; background: #fdeeee; }
+    .langs a { margin-right: 10px; }
+    audio { width: 100%; }
+    button { padding: 8px 16px; border-radius: 30px; border: none; background: #ef6c2f; color: white; cursor: pointer; }
+    button.recording { background: #c62828; }
+    input { width: 60%; padding: 6px; }
+    .error { color: #c62828; }
+  </style>
+</head>
+<body>
+  <a href="/">← Home</a>
+  <h1>🧠 Quick quiz</h1>
+
+  {% if not step %}
+    <p>No study steps yet. <a href="/goals">Add a goal</a> first.</p>
+  {% else %}
+    <p>On: <b>{{ step.step_text }}</b> ({{ step.title }})</p>
+    <p class="langs">Language:
+      {% for code in ['hi-IN', 'kn-IN', 'en-IN', 'ta-IN'] %}
+        <a href="/quiz?lang={{ code }}">{% if code == lang %}<b>{{ languages[code] }}</b>{% else %}{{ languages[code] }}{% endif %}</a>
+      {% endfor %}
+    </p>
+    <p>Listen to each question, then press 🎙 and answer out loud.</p>
+
+    {% for q in questions %}
+      <div class="card" id="card{{ loop.index0 }}">
+        <p><b>Q{{ loop.index }}.</b> {{ q.q }}</p>
+        <audio controls src="data:audio/wav;base64,{{ q.audio }}"></audio>
+        <p>
+          <button id="rec{{ loop.index0 }}" onclick="record({{ loop.index0 }})">🎙 Answer</button>
+          or <input id="typed{{ loop.index0 }}" placeholder="type your answer">
+          <button onclick="sendTyped({{ loop.index0 }})">Send</button>
+        </p>
+        <div id="res{{ loop.index0 }}"></div>
+      </div>
+    {% else %}
+      <p class="error">Sorry, I couldn't make questions this time. Refresh to try again.</p>
+    {% endfor %}
+  {% endif %}
+
+  <script>
+    const questions = {{ questions_json | tojson }};
+    const lang = {{ lang | tojson }};
+    let recorder = null, chunks = [], timer;
+
+    async function record(i) {
+      const btn = document.getElementById("rec" + i);
+      if (recorder && recorder.state === "recording") {
+        recorder.stop();
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recorder = new MediaRecorder(stream);
+      chunks = [];
+      recorder.ondataavailable = e => chunks.push(e.data);
+      recorder.onstop = () => {
+        clearTimeout(timer);
+        stream.getTracks().forEach(t => t.stop());
+        btn.textContent = "🎙 Answer";
+        btn.classList.remove("recording");
+        const form = new FormData();
+        form.append("audio", new Blob(chunks, { type: "audio/webm" }), "answer.webm");
+        send(i, form);
+      };
+      recorder.start();
+      btn.textContent = "⏹ Stop";
+      btn.classList.add("recording");
+      timer = setTimeout(() => recorder.stop(), 29000);
+    }
+
+    function sendTyped(i) {
+      const form = new FormData();
+      form.append("text", document.getElementById("typed" + i).value);
+      send(i, form);
+    }
+
+    async function send(i, form) {
+      const res = document.getElementById("res" + i);
+      const card = document.getElementById("card" + i);
+      form.append("q", questions[i].q);
+      form.append("a", questions[i].a);
+      form.append("lang", lang);
+      res.innerHTML = "<p>Checking…</p>";
+      try {
+        const r = await fetch("/api/quiz/answer", { method: "POST", body: form });
+        const data = await r.json();
+        if (data.error) {
+          res.innerHTML = `<p class="error">${data.error}</p>`;
+          return;
+        }
+        const icon = { correct: "✅", partly: "🟠", wrong: "❌" }[data.grade] || "";
+        card.className = "card " + data.grade;
+        res.innerHTML = `<p>You said: <i>${data.answer}</i></p>
+                         <p>${icon} <b>${data.grade}</b> (Prism: ${data.confidence}% sure)</p>
+                         <p>${data.feedback}</p>`;
+        new Audio("data:audio/wav;base64," + data.audio).play();
+      } catch (err) {
+        res.innerHTML = `<p class="error">Something went wrong. Check the terminal.</p>`;
+      }
+    }
+  </script>
+</body>
+</html>

@@ -5,7 +5,7 @@ import random
 import sqlite3
 from datetime import date, datetime, timedelta
 from dotenv import load_dotenv
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, redirect
 from sarvamai import SarvamAI
 
 load_dotenv()
@@ -30,6 +30,8 @@ Reply with ONLY this JSON and nothing else:
  "study_hours":0,
  "work_hours":0,
  "tomorrow_task":"",
+ "steps_done":[],
+ "steps_hard":[],
  "reply":""}
 Rules:
 - category must be one of: food delivery, groceries, travel, rent, shopping, subscriptions, bills, other
@@ -37,12 +39,15 @@ Rules:
 - note is the shop or item in English, e.g. Swiggy, auto
 - habit names in lowercase English, e.g. gym, reading, walk
 - use 0, "" or [] for anything not mentioned
+- steps_done: ids of today's goal steps (listed after the check-in, if any) that the person says they finished
+- steps_hard: ids of those steps the person found hard or only partly finished
 - reply: 1 or 2 short sentences confirming what you logged, speaking to the person as "you", in the same language the person used"""
 
 BRIEF_PROMPT = """You write a short spoken morning brief for a personal assistant app called Daytally.
-Write it in {language}. About 70 to 90 words, around 40 seconds when read aloud.
+Write it in {language}. About 80 to 110 words, around 45 seconds when read aloud.
 Use ONLY the facts given. Do not invent any numbers.
 Order: yesterday's numbers, streaks, money left against the limit, and end with the first task for today, all in {language}.
+If there is a goal step for today, say it clearly. If a goal is behind schedule, warn gently and suggest adding a little time each day.
 If no task is set, suggest one small first step based on the facts.
 Warm and encouraging, like a friend. Plain text only: no emojis, no bullet points, no markdown."""
 
@@ -53,6 +58,18 @@ Reply with ONLY a JSON object that maps each line number to a category, like {"0
 TIP_PROMPT = """You are a friendly money coach. Based on this month's spending, give ONE concrete saving
 suggestion in 2 short sentences, with a rupee amount, for example cancelling an unused subscription
 or cutting late-night food orders. Use only the numbers given. Plain English, no emojis, no markdown."""
+
+PLAN_PROMPT = """You are a coach who turns a goal into a day-by-day plan.
+Make exactly {days} daily steps, in order, that finish the goal by the last day.
+Each step must be small and concrete, doable in about {minutes} minutes,
+e.g. "Read chapter 4, pages 60-90" or "Leg day: squats 3x10, lunges 3x10".
+Use the material if it is given. Write the steps in English.
+Reply with ONLY JSON like {{"steps": ["step for day 1", "step for day 2"]}}"""
+
+QUIZ_PROMPT = """Write 3 short quiz questions that check what a person learned in this study step.
+Each question must be answerable in one spoken sentence.
+Write the questions and the answers in {language}.
+Reply with ONLY JSON like {{"questions": [{{"q": "question", "a": "short correct answer"}}]}}"""
 
 # what Document AI should pull out of a statement PDF
 STATEMENT_SCHEMA = {
@@ -127,6 +144,36 @@ def seed_demo():
         conn.execute("INSERT INTO entries(user_id, date, kind, hours, source) VALUES(1, ?, 'study', ?, 'voice')", (d, random.choice([1, 1.5, 2, 2.5])))
     yesterday = (date.today() - timedelta(days=1)).isoformat()
     conn.execute("INSERT INTO entries(user_id, date, kind, note, source) VALUES(1, ?, 'task', 'gym at 7 AM', 'voice')", (yesterday,))
+    conn.commit()
+    conn.close()
+
+
+def seed_demo_goal():
+    """Adds a sample study goal when there are no goals yet (for the live demo)."""
+    conn = get_db()
+    if conn.execute("SELECT COUNT(*) FROM goals").fetchone()[0] > 0:
+        conn.close()
+        return
+    steps = ["Sample spaces, events and basic probability",
+             "Addition rule and complementary events",
+             "Conditional probability",
+             "Multiplication rule and independent events",
+             "Bayes' theorem with 5 examples",
+             "Permutations and combinations",
+             "Random variables and expected value",
+             "Binomial distribution",
+             "Revision: solve 10 mixed practice questions",
+             "Mock test: 20 questions in 40 minutes"]
+    today = date.today()
+    cur = conn.execute("INSERT INTO goals(user_id, title, deadline, material_text) VALUES(1, ?, ?, ?)",
+                       ("Finish the probability unit for my exam",
+                        (today + timedelta(days=6)).isoformat(),
+                        "Probability unit: " + ", ".join(steps)))
+    # first 2 steps already done; 8 left but only 7 days to the deadline -> 1 day behind
+    for i, step in enumerate(steps):
+        day = (today + timedelta(days=i - 2)).isoformat()
+        conn.execute("INSERT INTO goal_steps(goal_id, day, step_text, done) VALUES(?, ?, ?, ?)",
+                     (cur.lastrowid, day, step, 1 if i < 2 else 0))
     conn.commit()
     conn.close()
 
@@ -215,8 +262,112 @@ def brief_facts(conn, stats):
         facts.append(f"Food delivery left this month: ₹{stats['food_left']:.0f} of ₹{stats['food_limit']}")
     else:
         facts.append(f"Food delivery is OVER this month's ₹{stats['food_limit']} limit by ₹{-stats['food_left']:.0f}")
+    for g in get_goals(conn):
+        for s in g["today_steps"]:
+            if not s["done"]:
+                facts.append(f"Goal '{g['goal']['title']}': today's step: {s['step_text']}")
+        if g["late_by"]:
+            facts.append(f"Goal '{g['goal']['title']}': at this pace it will finish {g['late_by']} day{'s' if g['late_by'] > 1 else ''} after the deadline")
     facts.append(f"First task today: {task['note'] if task else 'none set'}")
     return facts
+
+
+# ---------- goals ----------
+
+def update_goal(conn, goal):
+    """If steps were missed, move every unfinished step forward so the plan starts again today."""
+    today = date.today().isoformat()
+    missed = conn.execute("SELECT COUNT(*) FROM goal_steps WHERE goal_id=? AND done=0 AND day<?",
+                          (goal["id"], today)).fetchone()[0]
+    if missed:
+        undone = conn.execute("SELECT id FROM goal_steps WHERE goal_id=? AND done=0 ORDER BY day, id",
+                              (goal["id"],)).fetchall()
+        for i, step in enumerate(undone):
+            conn.execute("UPDATE goal_steps SET day=? WHERE id=?",
+                         ((date.today() + timedelta(days=i)).isoformat(), step["id"]))
+        conn.commit()
+
+
+def get_goals(conn):
+    """Every goal with its progress, today's steps, next steps and how late it is running."""
+    today = date.today().isoformat()
+    result = []
+    for g in conn.execute("SELECT * FROM goals WHERE user_id=1 ORDER BY id").fetchall():
+        update_goal(conn, g)
+        done = conn.execute("SELECT COUNT(*) FROM goal_steps WHERE goal_id=? AND done=1", (g["id"],)).fetchone()[0]
+        total = conn.execute("SELECT COUNT(*) FROM goal_steps WHERE goal_id=?", (g["id"],)).fetchone()[0]
+        last = conn.execute("SELECT MAX(day) FROM goal_steps WHERE goal_id=? AND done=0", (g["id"],)).fetchone()[0]
+        late_by = 0
+        if last:
+            late_by = max(0, (date.fromisoformat(last) - date.fromisoformat(g["deadline"])).days)
+        result.append({
+            "goal": g,
+            "done": done,
+            "total": total,
+            "percent": round(done * 100 / total) if total else 0,
+            "late_by": late_by,
+            "today_steps": conn.execute("SELECT * FROM goal_steps WHERE goal_id=? AND day=? ORDER BY id",
+                                        (g["id"], today)).fetchall(),
+            "upcoming": conn.execute("SELECT * FROM goal_steps WHERE goal_id=? AND done=0 AND day>? ORDER BY day, id LIMIT 5",
+                                     (g["id"], today)).fetchall(),
+        })
+    return result
+
+
+def todays_steps(conn):
+    """Unfinished goal steps planned for today, across all goals."""
+    return conn.execute("""SELECT goal_steps.id, goal_steps.step_text, goals.title FROM goal_steps
+                           JOIN goals ON goals.id = goal_steps.goal_id
+                           WHERE goals.user_id=1 AND goal_steps.day=? AND goal_steps.done=0""",
+                        (date.today().isoformat(),)).fetchall()
+
+
+def to_ids(values):
+    ids = []
+    for v in values or []:
+        try:
+            ids.append(int(v))
+        except (TypeError, ValueError):
+            pass
+    return ids
+
+
+def save_goal_progress(data, allowed_ids):
+    """Marks steps done from the check-in. Hard steps come back as a revision step 2 days later."""
+    conn = get_db()
+    for step_id in to_ids(data.get("steps_done")):
+        if step_id in allowed_ids:
+            conn.execute("UPDATE goal_steps SET done=1 WHERE id=?", (step_id,))
+    for step_id in to_ids(data.get("steps_hard")):
+        if step_id in allowed_ids:
+            step = conn.execute("SELECT * FROM goal_steps WHERE id=?", (step_id,)).fetchone()
+            conn.execute("UPDATE goal_steps SET done=1, flagged_hard=1 WHERE id=?", (step_id,))
+            conn.execute("INSERT INTO goal_steps(goal_id, day, step_text) VALUES(?, ?, ?)",
+                         (step["goal_id"], (date.today() + timedelta(days=2)).isoformat(),
+                          "Revise: " + step["step_text"]))
+    conn.commit()
+    conn.close()
+
+
+def make_plan(title, deadline, minutes, material):
+    """Sarvam 105B: goal -> list of (date, step), spread from today to the deadline (max 30 steps)."""
+    today = date.today()
+    total_days = (deadline - today).days + 1
+    n = max(1, min(total_days, 30))
+    text = f"Goal: {title}\nDeadline: {deadline.isoformat()}\nMaterial:\n{material or 'none'}"
+    data = ask_json(PLAN_PROMPT.format(days=n, minutes=minutes), text) or {}
+    steps = []
+    for s in data.get("steps") or []:
+        if isinstance(s, dict):
+            s = s.get("step") or s.get("text") or ""
+        s = str(s).strip()
+        if s:
+            steps.append(s)
+    steps = steps[:n]
+    if not steps:
+        return []
+    gap = total_days / len(steps)
+    return [((today + timedelta(days=int(i * gap))).isoformat(), s) for i, s in enumerate(steps)]
 
 
 # ---------- Sarvam helpers ----------
@@ -290,6 +441,27 @@ def check_impulse(spends, transcript, stats):
             warnings.append({"amount": s.get("amount", 0), "category": s.get("category", "other"),
                              "note": s.get("note", ""), "probability": round(p * 100)})
     return warnings
+
+
+def grade_answer(question, correct, answer):
+    """Sarvam Prism: is the spoken quiz answer correct, partly correct or wrong?"""
+    response = client.decisions.create(
+        model="sarvam-prism",
+        state=f"Question: {question}\nCorrect answer: {correct}\nThe person's spoken answer: {answer}",
+        questions={
+            "grade": {
+                "type": "choice",
+                "instructions": "How correct is the person's answer?",
+                "criteria": {
+                    "correct": "Has the key idea of the correct answer, even in other words or another language",
+                    "partly": "Has part of the key idea but misses something important",
+                    "wrong": "Wrong, unrelated, or no real answer",
+                },
+            },
+        },
+    )
+    result = response.answers["grade"]
+    return result.choice, round(result.probabilities[result.choice] * 100)
 
 
 def translate(text, lang):
@@ -408,8 +580,9 @@ def home():
     stats = get_stats(conn)
     entries = conn.execute("SELECT * FROM entries WHERE user_id=1 AND date=? ORDER BY id",
                            (date.today().isoformat(),)).fetchall()
+    goals = get_goals(conn)
     conn.close()
-    return render_template("index.html", stats=stats, user=stats["user"], entries=entries)
+    return render_template("index.html", stats=stats, user=stats["user"], entries=entries, goals=goals)
 
 
 @app.route("/checkin")
@@ -431,11 +604,22 @@ def api_checkin():
     if not transcript or not transcript.strip():
         return jsonify({"error": "I couldn't hear anything. Please try again."}), 400
 
-    data = extract_records = ask_json(SYSTEM_PROMPT, transcript)
+    # tell 105B which goal steps are planned for today, so it can mark them done
+    conn = get_db()
+    for g in conn.execute("SELECT * FROM goals WHERE user_id=1").fetchall():
+        update_goal(conn, g)
+    steps = todays_steps(conn)
+    conn.close()
+    prompt_text = transcript
+    if steps:
+        prompt_text += "\n\nToday's goal steps (id: step):\n" + "\n".join(f"{s['id']}: {s['step_text']}" for s in steps)
+
+    data = ask_json(SYSTEM_PROMPT, prompt_text)
     if data is None:
         return jsonify({"error": "Sorry, I couldn't understand that. Please try again."}), 500
 
     save_records(data)
+    save_goal_progress(data, [s["id"] for s in steps])
 
     conn = get_db()
     stats = get_stats(conn)
@@ -511,9 +695,123 @@ def statement():
     return render_template("statement.html", **page)
 
 
+@app.route("/goals", methods=["GET", "POST"])
+def goals():
+    error = None
+    if request.method == "POST":
+        title = request.form.get("title", "").strip()
+        minutes = request.form.get("minutes", "30")
+        material = request.form.get("material", "").strip()
+        try:
+            deadline = date.fromisoformat(request.form.get("deadline", ""))
+        except ValueError:
+            deadline = None
+        if not title or not deadline or deadline < date.today():
+            error = "Please enter a goal and a deadline from today onwards."
+        else:
+            plan = make_plan(title, deadline, minutes, material)
+            if not plan:
+                error = "Sorry, I couldn't make a plan. Please try again."
+            else:
+                conn = get_db()
+                cur = conn.execute("INSERT INTO goals(user_id, title, deadline, material_text) VALUES(1, ?, ?, ?)",
+                                   (title, deadline.isoformat(), material))
+                for day, step in plan:
+                    conn.execute("INSERT INTO goal_steps(goal_id, day, step_text) VALUES(?, ?, ?)",
+                                 (cur.lastrowid, day, step))
+                conn.commit()
+                conn.close()
+                return redirect("/goals")
+
+    conn = get_db()
+    goal_list = get_goals(conn)
+    conn.close()
+    return render_template("goals.html", goals=goal_list, error=error, today=date.today().isoformat())
+
+
+@app.route("/goals/step/<int:step_id>/done", methods=["POST"])
+def step_done(step_id):
+    conn = get_db()
+    conn.execute("UPDATE goal_steps SET done=1 WHERE id=?", (step_id,))
+    conn.commit()
+    conn.close()
+    return redirect(request.referrer or "/goals")
+
+
+@app.route("/goals/<int:goal_id>/delete", methods=["POST"])
+def delete_goal(goal_id):
+    conn = get_db()
+    conn.execute("DELETE FROM goal_steps WHERE goal_id=?", (goal_id,))
+    conn.execute("DELETE FROM goals WHERE id=? AND user_id=1", (goal_id,))
+    conn.commit()
+    conn.close()
+    return redirect("/goals")
+
+
+@app.route("/quiz")
+def quiz():
+    conn = get_db()
+    user = conn.execute("SELECT * FROM users WHERE id=1").fetchone()
+    # quiz on the last step you finished; if none yet, on today's step
+    step = conn.execute("""SELECT goal_steps.*, goals.title, goals.material_text FROM goal_steps
+                           JOIN goals ON goals.id = goal_steps.goal_id
+                           WHERE goals.user_id=1 AND goal_steps.done=1
+                           ORDER BY goal_steps.day DESC, goal_steps.id DESC LIMIT 1""").fetchone()
+    if step is None:
+        step = conn.execute("""SELECT goal_steps.*, goals.title, goals.material_text FROM goal_steps
+                               JOIN goals ON goals.id = goal_steps.goal_id
+                               WHERE goals.user_id=1 AND goal_steps.day=? LIMIT 1""",
+                            (date.today().isoformat(),)).fetchone()
+    conn.close()
+
+    lang = request.args.get("lang", user["language"])
+    page = {"step": step, "questions": [], "questions_json": [], "lang": lang, "languages": LANG_NAMES}
+    if step is None:
+        return render_template("quiz.html", **page)
+
+    text = f"Goal: {step['title']}\nStudy step: {step['step_text']}\nMaterial:\n{step['material_text'] or 'none'}"
+    data = ask_json(QUIZ_PROMPT.format(language=LANG_NAMES.get(lang, "English")), text) or {}
+    questions = [q for q in data.get("questions", []) if isinstance(q, dict) and q.get("q")][:3]
+    for q in questions:
+        q["audio"] = text_to_speech(q["q"], lang)
+    page["questions"] = questions
+    page["questions_json"] = [{"q": q["q"], "a": q.get("a", "")} for q in questions]
+    return render_template("quiz.html", **page)
+
+
+@app.route("/api/quiz/answer", methods=["POST"])
+def api_quiz_answer():
+    question = request.form.get("q", "")
+    correct = request.form.get("a", "")
+    lang = request.form.get("lang", "en-IN")
+    if "audio" in request.files:
+        request.files["audio"].save("answer.webm")
+        answer, _ = speech_to_text("answer.webm")
+    else:
+        answer = request.form.get("text", "")
+    if not answer or not answer.strip():
+        return jsonify({"error": "I couldn't hear an answer. Please try again."}), 400
+
+    try:
+        grade, confidence = grade_answer(question, correct, answer)
+    except Exception as e:
+        print("Prism error:", e)
+        return jsonify({"error": "Sorry, I couldn't check that answer. Please try again."}), 500
+
+    prefix = {"correct": "Correct, well done!",
+              "partly": "Almost. The full answer is:",
+              "wrong": "Not quite. The answer is:"}.get(grade, "The answer is:")
+    feedback = translate(prefix, lang)
+    if grade != "correct":
+        feedback += " " + correct
+    return jsonify({"answer": answer, "grade": grade, "confidence": confidence,
+                    "feedback": feedback, "audio": text_to_speech(feedback, lang)})
+
+
 # runs on start-up, both locally and on Render (gunicorn doesn't run the __main__ block)
 create_tables()
 seed_demo()
+seed_demo_goal()
 
 if __name__ == "__main__":
     app.run(debug=True)

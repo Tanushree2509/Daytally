@@ -22,6 +22,7 @@
   <a class="btn" href="/checkin">🎙 Evening check-in</a>
   <a class="btn" href="/brief">☀️ Morning brief</a>
   <a class="btn" href="/statement">📄 Import statement</a>
+  <a class="btn" href="/goals">🎯 Goals</a>
 
   <!-- food delivery limit meter -->
   <div class="card">
@@ -33,6 +34,30 @@
     {% elif stats.food_percent >= 80 %}{% set color = '#ef6c2f' %}
     {% else %}{% set color = '#2e7d32' %}{% endif %}
     <div class="meter"><div class="fill" style="width: {{ stats.food_percent }}%; background: {{ color }};"></div></div>
+  </div>
+
+  <!-- goals -->
+  <div class="card">
+    <h3>🎯 Goals</h3>
+    {% for g in goals %}
+      <p><b>{{ g.goal.title }}</b> · {{ g.done }} of {{ g.total }} steps · deadline {{ g.goal.deadline }}</p>
+      <div class="meter"><div class="fill" style="width: {{ g.percent }}%; background: #2e7d32;"></div></div>
+      {% for s in g.today_steps %}
+        {% if s.done %}
+          <p>✅ Today: {{ s.step_text }}</p>
+        {% else %}
+          <form method="POST" action="/goals/step/{{ s.id }}/done">
+            <p>📌 Today: {{ s.step_text }} <button type="submit">Done</button></p>
+          </form>
+        {% endif %}
+      {% endfor %}
+      {% if g.late_by %}
+        <p style="color:#c62828">⚠️ At this pace you'll finish {{ g.late_by }} day{{ 's' if g.late_by > 1 }} after the deadline. Add a little time each day.</p>
+      {% endif %}
+    {% else %}
+      <p>No goals yet.</p>
+    {% endfor %}
+    <p><a href="/goals">Manage goals →</a> · <a href="/quiz">🧠 Take today's quiz →</a></p>
   </div>
 
   <!-- streaks -->

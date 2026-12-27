@@ -96,6 +96,8 @@
         if (r.study_hours) html += `<li>📚 Study: ${r.study_hours} h</li>`;
         if (r.work_hours) html += `<li>💼 Work: ${r.work_hours} h</li>`;
         if (r.tomorrow_task) html += `<li>⭐ Tomorrow: ${r.tomorrow_task}</li>`;
+        if ((r.steps_done || []).length) html += `<li>🎯 Goal steps done: ${r.steps_done.length}</li>`;
+        if ((r.steps_hard || []).length) html += `<li>🔁 Found hard, revision added: ${r.steps_hard.length}</li>`;
         html += `</ul></div>`;
 
         (data.warnings || []).forEach(w => {
