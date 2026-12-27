@@ -4,7 +4,8 @@
 
 Built for the Sarvam Year-End Hackathon (Dec 25–30, 2026) · Track: Open Initiative
 
-🔗 **Live demo:** <add Render link>
+🔗 **Live demo:** https://daytally.onrender.com
+*(Free hosting: the first visit can take about 50 seconds to wake up. Sample data is preloaded.)*
 
 ---
 
@@ -17,49 +18,81 @@ At night you speak for 30 seconds in Hindi, Kannada, English or a mix about how 
 3. **Morning brief:** a short spoken summary covering yesterday's numbers, streaks, spending against your limit, and one thing to do first.
 
 **Example**
-> "Aaj Swiggy pe 340 gaye, auto 60, gym nahi gayi, do ghante padhai ki. Kal subah 7 baje gym jaana hai."
+> "Aaj raat 11 baje Swiggy pe 340 gaye, auto 60, gym nahi gayi, do ghante padhai ki. Kal subah 7 baje gym jaana hai."
 
-Daytally logs: food delivery ₹340, travel ₹60, gym missed, study 2 h, tomorrow: gym at 7 AM. It also warns that the ₹340 order looks like an impulse spend.
+Daytally logs: food delivery ₹340, travel ₹60, gym missed, study 2 h, tomorrow: gym at 7 AM. It also warns, in your language, that the late-night order looks like an impulse spend.
 
+## The problem
+- Expense and habit apps need typing and tapping every day, and most people stop within two weeks.
+- Small spends (a ₹120 food order, an ₹80 snack) feel invisible but add up to thousands a month.
+- Almost every tracker is English and text-only, while many people think and talk about money in their own language.
+- Information is scattered across UPI apps, bank statements and memory.
+
+## Try it
+| Page | What to do |
+|---|---|
+| [Dashboard](https://daytally.onrender.com) | Spend by category, food-delivery limit meter, habit streaks |
+| [Evening check-in](https://daytally.onrender.com/checkin) | Press the mic and talk about your day, or click **Send** to try the example |
+| [Morning brief](https://daytally.onrender.com/brief) | Hear your brief; switch between Hindi, Kannada, English and Tamil |
+| [Import statement](https://daytally.onrender.com/statement) | Upload a statement PDF, or use the [sample statement](https://daytally.onrender.com/static/sample_statement.pdf) (fake data) |
 
 ## Features
 - 🎙 **Voice check-in** in Hindi, Kannada, English, Tamil or a mix
 - 🧾 **Automatic logging** of spends, habits, study/work hours and tomorrow's task
-- ⚠️ **Impulse-spend check** with a calibrated probability, not a guess
+- ⚠️ **Impulse-spend check** with a calibrated probability, spoken in your language
 - 📊 **Dashboard:** spend by category, food-delivery limit meter, habit streaks
 - ☀️ **Spoken morning brief** in your language
-- 📄 Statement PDF import *(in progress)*
+- 📄 **Statement import:** reads every transaction from a PDF, fills in forgotten spends, and replaces spoken numbers with real ones so nothing is counted twice
+- 💡 **One concrete saving tip** after each import, spoken aloud
 - 🎯 Goal coach with a daily plan and spoken quiz *(in progress)*
 
 ## Built on Sarvam
+Sarvam is the whole pipeline, not one API call: speech in, understanding, decisions, documents and speech out.
+
 | Step | Sarvam product | What it does in Daytally |
 |---|---|---|
 | Hear the check-in | **Saaras** (speech-to-text) | Turns a voice note in any Indian language, or a mix, into text |
-| Understand it | **Sarvam 105B** (LLM) | Pulls out spends, habits, hours and tasks as JSON; writes the morning brief |
-| Judge a spend | **Sarvam Prism** (decisions) | Answers "Is this an impulse spend?" with a probability |
-| Speak the brief | **Bulbul** (text-to-speech) | Reads replies and the morning brief aloud |
-| Read a statement | **Document AI** | Extracts transactions from a UPI/bank statement PDF *(in progress)* |
-| Switch languages | **Mayura / Sarvam Translate** | Speak and listen in one language, store records in another *(in progress)* |
+| Understand it | **Sarvam 105B** (LLM) | Pulls out spends, habits, hours and tasks as JSON; categorises transactions; writes the brief and saving tip |
+| Judge a spend | **Sarvam Prism** (decisions) | Answers "Is this an impulse spend?" with a probability, so warnings are calibrated, not guessed |
+| Read a statement | **Document AI** | Extracts every transaction from a bank/UPI statement PDF |
+| Switch languages | **Mayura / Sarvam Translate** | Translates warnings and tips into the user's language |
+| Speak | **Bulbul** (text-to-speech) | Reads replies, warnings, tips and the morning brief aloud |
 
-**Design choice:** Python calculates all the numbers (totals, streaks, money left). The LLM only puts them into words, so the morning brief never gets a number wrong.
+**Design choices**
+- **Python does the maths, the LLM does the words.** Totals, streaks and money left are calculated in code, so the brief never gets a number wrong.
+- **Honest numbers.** Spoken spends are provisional. A statement import replaces them with the real figures for the same dates, so nothing is counted twice.
 
 ## How it works
 ```
-Mic (browser) → Saaras → Sarvam 105B → JSON → SQLite
-                                         ↓
-                              Sarvam Prism (impulse check)
-                                         ↓
-                              Bulbul → spoken reply
+Evening:   Mic → Saaras → Sarvam 105B → JSON → SQLite
+                                       ↓
+                            Sarvam Prism (impulse?) → Mayura → Bulbul → spoken reply
 
-Morning: SQLite → Python stats → Sarvam 105B (writes brief) → Bulbul → audio
+Morning:   SQLite → Python stats → Sarvam 105B (writes brief) → Bulbul → audio
+
+Statement: PDF → Document AI → transactions → Sarvam 105B (categories) → SQLite
+                                            → saving tip → Mayura → Bulbul
 ```
 
 ## Tech stack
-Python · Flask · SQLite · HTML/CSS/JavaScript · Chart.js 
+Python · Flask · SQLite · HTML/CSS/JavaScript · Chart.js · Render
 
+## Project structure
+```
+daytally/
+├── app.py                    # Flask app, database, Sarvam calls
+├── test_sarvam.py            # quick test of Bulbul, Saaras and Sarvam 105B
+├── requirements.txt
+├── static/
+│   └── sample_statement.pdf  # fake statement for trying the import
+└── templates/
+    ├── index.html            # dashboard
+    ├── checkin.html          # voice check-in
+    ├── brief.html            # morning brief
+    └── statement.html        # statement import
+```
 
-
-## How to run
+## How to run locally
 ```
 git clone https://github.com/Tanushree2509/Daytally.git
 cd Daytally
@@ -73,8 +106,12 @@ SARVAM_API_KEY=your_key_here
 ```
 Then:
 ```
-python test_sarvam.py   # tests Bulbul, Saaras and Sarvam 105B
 python app.py           # open http://127.0.0.1:5000
 ```
 On first run, the app fills the database with 14 days of sample data so the dashboard isn't empty.
 
+**Deploy (Render):** Build command `pip install -r requirements.txt`, start command `gunicorn app:app --timeout 180`, environment variable `SARVAM_API_KEY`.
+
+
+---
+*The sample statement in this repo is fake data made for the demo.*
