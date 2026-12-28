@@ -478,11 +478,11 @@ def speak_in_my_voice(text, lang):
     return response.audio
 
 
-def ask_json(system_prompt, text):
-    """Sarvam 105B: returns the JSON object in its reply. Tries twice if the JSON is broken."""
+def ask_json(system_prompt, text, model="sarvam-105b"):
+    """Sarvam 105B (or another Token Factory model): returns the JSON object in its reply. Tries twice if the JSON is broken."""
     for attempt in range(2):
         response = client.chat.completions_v2(
-            model="sarvam-105b",
+            model=model,
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": text},
@@ -623,10 +623,20 @@ def read_statement(path):
     return result.get("transactions") or []
 
 
+# Token Factory: a small, fast open-weight model for simple sorting jobs
+FAST_MODEL = "gemma4"
+
+
 def categorize(descriptions):
-    """Sarvam 105B: one category per transaction description."""
+    """Token Factory (Gemma 4): one category per transaction description. Falls back to Sarvam 105B."""
     lines = "\n".join(f"{i}: {d}" for i, d in enumerate(descriptions))
-    data = ask_json(CATEGORY_PROMPT, lines) or {}
+    try:
+        data = ask_json(CATEGORY_PROMPT, lines, model=FAST_MODEL)
+    except Exception as e:
+        print("token factory error:", e)
+        data = None
+    if not data:
+        data = ask_json(CATEGORY_PROMPT, lines) or {}
     return [data.get(str(i), "other") for i in range(len(descriptions))]
 
 

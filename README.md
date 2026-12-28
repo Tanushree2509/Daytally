@@ -68,6 +68,7 @@ Sarvam is the whole pipeline, not one API call: speech in, understanding, decisi
 | Read a statement | **Document AI** | Extracts every transaction from a bank/UPI statement PDF |
 | Switch languages | **Mayura / Sarvam Translate** | Translates warnings and tips into the user's language |
 | Speak | **Bulbul** (text-to-speech) | Reads replies, warnings, tips and the morning brief aloud |
+| Sort statement spends | **Token Factory** (Gemma 4, open-weight) | Each bank-statement line is sorted into a category (food delivery, rent, subscriptions...) by a fast, cheap open model; Sarvam 105B is the fallback |
 | Speak in your own voice | **Content Studio** (instant voice cloning) | Record 12 seconds once (with consent); the morning brief is then read in your own voice, in any of the 10 languages. One tap deletes the voice. |
 
 **Design choices**
