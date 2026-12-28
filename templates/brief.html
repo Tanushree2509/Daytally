@@ -17,16 +17,34 @@
 
   <p class="langs">Language:
     {% for code, label in labels.items() %}
-      <a href="/brief?lang={{ code }}">{% if code == lang %}<b>{{ label }}</b>{% else %}{{ label }}{% endif %}</a>
+      <a href="/brief?lang={{ code }}{% if my_voice %}&voice=me{% endif %}">{% if code == lang %}<b>{{ label }}</b>{% else %}{{ label }}{% endif %}</a>
     {% endfor %}
   </p>
 
   <div class="card">
-    <audio controls autoplay src="data:audio/wav;base64,{{ audio }}"></audio>
+    <audio controls autoplay src="data:{{ mime }};base64,{{ audio }}"></audio>
+    <p class="voice-switch">Voice:
+      {% if my_voice %}<a href="/brief?lang={{ lang }}">Bulbul</a> · <b>🎙 My voice</b>
+      {% elif has_voice %}<b>Bulbul</b> · <a href="/brief?lang={{ lang }}&voice=me">🎙 My voice</a>
+      {% else %}<b>Bulbul</b>{% endif %}
+    </p>
     <p class="brief">{{ text }}</p>
   </div>
 
   <p><a href="/quiz?lang={{ lang }}">🧠 Quick quiz on what you studied →</a></p>
+
+  <div class="card">
+    <b>🎙 Hear the brief in your own voice</b> <small>(Sarvam Content Studio voice cloning)</small>
+    {% if has_voice %}
+      <p>Your voice is saved. Switch to "My voice" above.</p>
+      <form method="post" action="/api/my-voice/delete"><button>Delete my voice</button></form>
+    {% else %}
+      <p>Read anything aloud for about 12 seconds. Daytally makes a copy of your voice and reads your brief with it, in any language.</p>
+      <label><input type="checkbox" id="consent"> This is my own voice, and I agree to it being cloned</label><br><br>
+      <button id="voiceBtn">🎙 Record 12 seconds</button>
+      <p id="voiceStatus"></p>
+    {% endif %}
+  </div>
 
   <div class="card">
     <b>Based on these numbers</b>
@@ -34,5 +52,42 @@
       {% for f in facts %}<li>{{ f }}</li>{% endfor %}
     </ul>
   </div>
+  {% if not has_voice %}
+  <script>
+    const voiceBtn = document.getElementById("voiceBtn");
+    const voiceStatus = document.getElementById("voiceStatus");
+    voiceBtn.onclick = async () => {
+      if (!document.getElementById("consent").checked) {
+        voiceStatus.textContent = "Please tick the box first.";
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      const chunks = [];
+      recorder.ondataavailable = e => chunks.push(e.data);
+      recorder.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop());
+        voiceStatus.textContent = "Saving your voice...";
+        const form = new FormData();
+        form.append("audio", new Blob(chunks, { type: "audio/webm" }), "my_voice.webm");
+        form.append("consent", "yes");
+        form.append("lang", {{ lang | tojson }});
+        const res = await fetch("/api/my-voice", { method: "POST", body: form });
+        const data = await res.json();
+        if (data.error) { voiceStatus.textContent = data.error; voiceBtn.disabled = false; return; }
+        location.href = "/brief?lang=" + encodeURIComponent({{ lang | tojson }}) + "&voice=me";
+      };
+      recorder.start();
+      voiceBtn.disabled = true;
+      let left = 12;
+      voiceStatus.textContent = `Recording... ${left}s`;
+      const t = setInterval(() => {
+        left--;
+        voiceStatus.textContent = `Recording... ${left}s`;
+        if (left <= 0) { clearInterval(t); recorder.stop(); }
+      }, 1000);
+    };
+  </script>
+  {% endif %}
 </body>
 </html>

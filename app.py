@@ -144,9 +144,28 @@ def create_tables():
     CREATE TABLE IF NOT EXISTS goal_steps(
         id INTEGER PRIMARY KEY, goal_id INTEGER, day TEXT,
         step_text TEXT, done INTEGER DEFAULT 0, flagged_hard INTEGER DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS settings(
+        key TEXT PRIMARY KEY, value TEXT);
     """)
     if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
         conn.execute("INSERT INTO users(name, language, food_limit, monthly_limit) VALUES('Riya','hi-IN',3000,20000)")
+    conn.commit()
+    conn.close()
+
+
+def get_setting(key):
+    conn = get_db()
+    row = conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+    conn.close()
+    return row["value"] if row else None
+
+
+def set_setting(key, value):
+    conn = get_db()
+    if value is None:
+        conn.execute("DELETE FROM settings WHERE key=?", (key,))
+    else:
+        conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES(?, ?)", (key, value))
     conn.commit()
     conn.close()
 
@@ -430,6 +449,33 @@ def long_speech_to_text(path):
             client.dictate.jobs.delete(job.job_id)  # don't keep the recording on Sarvam's side
         except Exception:
             pass
+
+
+# languages a cloned voice can speak (Content Studio)
+CLONE_LANGS = ["as-IN", "bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN", "mr-IN", "od-IN", "pa-IN", "ta-IN", "te-IN"]
+
+
+def save_my_voice(path, lang):
+    """Content Studio (instant voice cloning): a 10-15 second clip -> a saved voice id"""
+    old = get_setting("voice_id")
+    with open(path, "rb") as f:
+        result = client.voice_cloning.create_voice(file=("my_voice.webm", f, "audio/webm"),
+                                                   name="daytally-me", language=lang)
+    if old:
+        try:
+            client.voice_cloning.delete_voice(old)  # keep only one cloned voice
+        except Exception:
+            pass
+    set_setting("voice_id", result.data.voice_id)
+    return result.data.reference_text
+
+
+def speak_in_my_voice(text, lang):
+    """Content Studio: speaks the text in the user's cloned voice (mp3, base64)"""
+    options = {"language_code": lang} if lang in CLONE_LANGS else {}
+    response = client.voice_cloning.convert(voice_id=get_setting("voice_id"), text=text[:1000],
+                                            output_audio_codec="mp3", **options)
+    return response.audio
 
 
 def ask_json(system_prompt, text):
@@ -720,9 +766,49 @@ def brief():
     lang = request.args.get("lang", stats["user"]["language"])
     prompt = BRIEF_PROMPT.format(language=LANG_NAMES.get(lang, "English"))
     text = ask_text(prompt, "\n".join(facts))
-    audio = text_to_speech(text, lang)
-    return render_template("brief.html", facts=facts, text=text, audio=audio,
-                           lang=lang, languages=LANG_NAMES, labels=LANG_LABELS)
+
+    has_voice = get_setting("voice_id") is not None
+    my_voice = request.args.get("voice") == "me" and has_voice
+    audio, mime = None, "audio/wav"
+    if my_voice:
+        try:
+            audio, mime = speak_in_my_voice(text, lang), "audio/mpeg"
+        except Exception as e:
+            print("voice cloning error:", e)
+            my_voice = False
+    if audio is None:
+        audio = text_to_speech(text, lang)  # Bulbul
+    return render_template("brief.html", facts=facts, text=text, audio=audio, mime=mime,
+                           lang=lang, languages=LANG_NAMES, labels=LANG_LABELS,
+                           has_voice=has_voice, my_voice=my_voice)
+
+
+@app.route("/api/my-voice", methods=["POST"])
+def api_my_voice():
+    if request.form.get("consent") != "yes":
+        return jsonify({"error": "Please confirm that this is your own voice."}), 400
+    if "audio" not in request.files:
+        return jsonify({"error": "No recording received."}), 400
+    request.files["audio"].save("my_voice.webm")
+    lang = request.form.get("lang", "en-IN")
+    try:
+        heard = save_my_voice("my_voice.webm", lang if lang in CLONE_LANGS else "en-IN")
+    except Exception as e:
+        print("voice cloning error:", e)
+        return jsonify({"error": "That clip didn't work. Record 10-15 seconds in a quiet room and try again."}), 400
+    return jsonify({"ok": True, "heard": heard})
+
+
+@app.route("/api/my-voice/delete", methods=["POST"])
+def api_my_voice_delete():
+    voice_id = get_setting("voice_id")
+    if voice_id:
+        try:
+            client.voice_cloning.delete_voice(voice_id)
+        except Exception as e:
+            print("voice delete error:", e)
+        set_setting("voice_id", None)
+    return redirect("/brief")
 
 
 @app.route("/statement", methods=["GET", "POST"])

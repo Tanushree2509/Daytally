@@ -41,7 +41,7 @@ Daytally logs: food delivery ₹340, travel ₹60, gym missed, study 2 h, tomorr
 - 🧾 **Automatic logging** of spends, habits, study/work hours and tomorrow's task
 - ⚠️ **Impulse-spend check** with a calibrated probability, spoken in your language
 - 📊 **Dashboard:** spend by category, food-delivery limit meter, habit streaks
-- ☀️ **Spoken morning brief** in your language
+- ☀️ **Spoken morning brief** in your language, in a Bulbul voice or **in your own cloned voice**
 - 📄 **Statement import:** reads every transaction from a PDF, fills in forgotten spends, and replaces spoken numbers with real ones so nothing is counted twice
 - 💡 **One concrete saving tip** after each import, spoken aloud
 - 🎯 Goal coach with a daily plan and spoken quiz *(in progress)*
@@ -68,6 +68,7 @@ Sarvam is the whole pipeline, not one API call: speech in, understanding, decisi
 | Read a statement | **Document AI** | Extracts every transaction from a bank/UPI statement PDF |
 | Switch languages | **Mayura / Sarvam Translate** | Translates warnings and tips into the user's language |
 | Speak | **Bulbul** (text-to-speech) | Reads replies, warnings, tips and the morning brief aloud |
+| Speak in your own voice | **Content Studio** (instant voice cloning) | Record 12 seconds once (with consent); the morning brief is then read in your own voice, in any of the 10 languages. One tap deletes the voice. |
 
 **Design choices**
 - **Python does the maths, the LLM does the words.** Totals, streaks and money left are calculated in code, so the brief never gets a number wrong.
