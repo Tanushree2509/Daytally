@@ -1,39 +1,40 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% include "_head.html" %}
   <title>Daytally – Evening check-in</title>
-  <style>
-    body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }
-    .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin: 12px 0; }
-    .warn { border-color: #ef6c2f; background: #fff4ee; }
-    #recordBtn { font-size: 20px; padding: 16px 28px; border-radius: 40px; border: none;
-                 background: #ef6c2f; color: white; cursor: pointer; }
-    #recordBtn.recording { background: #c62828; }
-    textarea { width: 100%; height: 70px; }
-    .error { color: #c62828; }
-  </style>
 </head>
 <body>
-  <a href="/">← Home</a>
-  <h1>🎙 Evening check-in</h1>
-  <p>Tell me about your day in any of 10 Indian languages or English: what you spent, gym, study, tomorrow's task. (Up to 3 minutes: short check-ins use Saaras, longer ones use Sarvam Dictate)</p>
+  {% include "_nav.html" %}
+  <main class="page">
 
-  <button id="recordBtn">🎙 Start check-in</button>
-  <p id="status"></p>
+    <div class="page-head">
+      <h1>🎙 Evening check-in</h1>
+      <p>Tell me about your day in any of 10 Indian languages or English: what you spent, gym, study, tomorrow's task.</p>
+    </div>
 
-  <div class="card">
-    <b>Or type it (for testing)</b>
-    <textarea id="typed" placeholder="Aaj raat 11 baje Swiggy pe 340 gaye, auto 60, gym nahi gayi, do ghante padhai ki. Kal subah 7 baje gym jaana hai."></textarea>
-    <select id="lang">
-      {% for code, label in labels.items() %}
-        <option value="{{ code }}" {% if code == 'hi-IN' %}selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
-    <button id="typedBtn">Send</button>
-  </div>
+    <div class="card mic-area">
+      <button id="recordBtn"><span class="mic">🎙</span><span id="btnLabel">Start</span></button>
+      <p id="status">Tap and talk for up to 3 minutes</p>
+      <p class="muted small-text">Short check-ins are heard by Saaras, longer ones by Sarvam Dictate.</p>
+    </div>
 
-  <div id="result"></div>
+    <details class="card">
+      <summary>⌨️ Or type it instead</summary>
+      <textarea id="typed" placeholder="Aaj raat 11 baje Swiggy pe 340 gaye, auto 60, gym nahi gayi, do ghante padhai ki. Kal subah 7 baje gym jaana hai."></textarea>
+      <div class="inline">
+        <select id="lang">
+          {% for code, label in labels.items() %}
+            <option value="{{ code }}" {% if code == 'hi-IN' %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button id="typedBtn">Send</button>
+      </div>
+      <p class="muted small-text">Leave it empty to send the example sentence.</p>
+    </details>
+
+    <div id="result"></div>
+  </main>
 
   <script id="language-samples" type="application/json">{{ samples | tojson }}</script>
   <script>
@@ -44,16 +45,28 @@
     langSelect.onchange = () => { typedBox.placeholder = languageSamples[langSelect.value] || ""; };
 
     const btn = document.getElementById("recordBtn");
+    const btnLabel = document.getElementById("btnLabel");
     const statusText = document.getElementById("status");
     const result = document.getElementById("result");
     let recorder, chunks = [], timer, ticker, startTime;
+
+    function setStatus(text, thinking = false) {
+      statusText.textContent = text;
+      statusText.classList.toggle("thinking", thinking);
+    }
 
     btn.onclick = async () => {
       if (recorder && recorder.state === "recording") {
         recorder.stop();
         return;
       }
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (err) {
+        setStatus("Please allow the microphone, or type your check-in below.");
+        return;
+      }
       recorder = new MediaRecorder(stream);
       chunks = [];
       recorder.ondataavailable = e => chunks.push(e.data);
@@ -62,51 +75,55 @@
         clearInterval(ticker);
         const seconds = (Date.now() - startTime) / 1000;
         stream.getTracks().forEach(t => t.stop());
-        btn.textContent = "🎙 Start check-in";
+        btnLabel.textContent = "Start";
         btn.classList.remove("recording");
         const blob = new Blob(chunks, { type: "audio/webm" });
         const form = new FormData();
         form.append("audio", blob, "checkin.webm");
         form.append("seconds", seconds.toFixed(1));
-        send(form, seconds > 28 ? "Thinking... (long check-in, Sarvam Dictate is reading it)" : "Thinking...");
+        send(form, seconds > 28 ? "Long check-in: Sarvam Dictate is reading it" : "Thinking");
       };
       recorder.start();
-      btn.textContent = "⏹ Stop";
+      btnLabel.textContent = "Stop";
       btn.classList.add("recording");
       startTime = Date.now();
-      statusText.textContent = "Listening... 0:00";
+      setStatus("Listening... 0:00 / 3:00");
       ticker = setInterval(() => {
         const s = Math.floor((Date.now() - startTime) / 1000);
-        statusText.textContent = `Listening... ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} / 3:00`;
+        setStatus(`Listening... ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} / 3:00`);
       }, 1000);
       timer = setTimeout(() => recorder.stop(), 180000); // stop at 3 minutes
     };
 
     document.getElementById("typedBtn").onclick = () => {
-      const typed = document.getElementById("typed");
       const form = new FormData();
-      form.append("text", typed.value || typed.placeholder);
-      form.append("lang", document.getElementById("lang").value);
+      form.append("text", typedBox.value || typedBox.placeholder);
+      form.append("lang", langSelect.value);
       send(form);
     };
 
-    async function send(form, message = "Thinking...") {
-      statusText.textContent = message;
+    async function send(form, message = "Thinking") {
+      setStatus(message, true);
+      btn.disabled = true;
       result.innerHTML = "";
       try {
         const res = await fetch("/api/checkin", { method: "POST", body: form });
         const data = await res.json();
-        statusText.textContent = "";
+        setStatus("Done! Tap to check in again");
 
         if (data.error) {
+          setStatus("Tap and talk for up to 3 minutes");
           result.innerHTML = `<p class="error">${data.error}</p>`;
           return;
         }
 
         const r = data.records;
-        let html = `<div class="card"><b>You said</b> (${data.language}${data.heard_by ? ", heard by " + data.heard_by : ""}):<br>${data.transcript}</div>`;
-        html += `<div class="card"><b>Logged</b><ul>`;
-        (r.spends || []).forEach(s => html += `<li>💸 ${s.category}: ₹${s.amount} ${s.note ? "(" + s.note + ")" : ""}</li>`);
+        let html = `<div class="card"><b>🗣 Daytally:</b> ${data.reply} ${data.warning_text || ""}</div>`;
+        (data.warnings || []).forEach(w => {
+          html += `<div class="card warn">⚠️ ₹${w.amount} on ${w.category} ${w.note ? "(" + w.note + ")" : ""} looks like an impulse spend. <span class="muted">Prism: ${w.probability}% sure</span></div>`;
+        });
+        html += `<div class="card"><h2>✅ Logged</h2><ul class="log">`;
+        (r.spends || []).forEach(s => html += `<li>💸 ${s.category}: <b>₹${s.amount}</b> <span class="muted">${s.note || ""}</span></li>`);
         (r.habits || []).forEach(h => html += `<li>${h.done ? "✅" : "❌"} ${h.name}</li>`);
         if (r.study_hours) html += `<li>📚 Study: ${r.study_hours} h</li>`;
         if (r.work_hours) html += `<li>💼 Work: ${r.work_hours} h</li>`;
@@ -114,18 +131,17 @@
         if ((r.steps_done || []).length) html += `<li>🎯 Goal steps done: ${r.steps_done.length}</li>`;
         if ((r.steps_hard || []).length) html += `<li>🔁 Found hard, revision added: ${r.steps_hard.length}</li>`;
         html += `</ul></div>`;
-
-        (data.warnings || []).forEach(w => {
-          html += `<div class="card warn">⚠️ ₹${w.amount} on ${w.category} ${w.note ? "(" + w.note + ")" : ""} looks like an impulse spend (Prism: ${w.probability}% sure).</div>`;
-        });
-        html += `<div class="card">🍔 Food delivery this month: ₹${data.food_spent} of ₹${data.food_limit}</div>`;
-        html += `<div class="card"><b>Daytally:</b> ${data.reply} ${data.warning_text || ""}</div>`;
+        html += `<div class="card">🍔 Food delivery this month: <b>₹${data.food_spent}</b> of ₹${data.food_limit}</div>`;
+        html += `<div class="card"><p class="muted small-text">You said (${data.language}${data.heard_by ? ", heard by " + data.heard_by : ""}):</p><p>${data.transcript}</p></div>`;
+        html += `<p><a class="btn ghost" href="/">See your dashboard →</a></p>`;
         result.innerHTML = html;
 
         new Audio("data:audio/wav;base64," + data.audio).play();
       } catch (err) {
-        statusText.textContent = "";
-        result.innerHTML = `<p class="error">Something went wrong. Check the terminal.</p>`;
+        setStatus("Tap and talk for up to 3 minutes");
+        result.innerHTML = `<p class="error">Something went wrong. Please try again.</p>`;
+      } finally {
+        btn.disabled = false;
       }
     }
   </script>

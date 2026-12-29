@@ -1,57 +1,64 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% include "_head.html" %}
   <title>Daytally – Morning brief</title>
-  <style>
-    body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }
-    .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin: 12px 0; }
-    .brief { font-size: 18px; line-height: 1.6; }
-    .langs a { margin-right: 10px; display: inline-block; margin-bottom: 6px; }
-    audio { width: 100%; }
-  </style>
 </head>
 <body>
-  <a href="/">← Home</a>
-  <h1>☀️ Good morning</h1>
+  {% include "_nav.html" %}
+  <main class="page">
 
-  <p class="langs">Language:
-    {% for code, label in labels.items() %}
-      <a href="/brief?lang={{ code }}{% if my_voice %}&voice=me{% endif %}">{% if code == lang %}<b>{{ label }}</b>{% else %}{{ label }}{% endif %}</a>
-    {% endfor %}
-  </p>
+    <div class="page-head">
+      <h1>☀️ Good morning</h1>
+      <p>Your day in 40 seconds, in your language.</p>
+    </div>
 
-  <div class="card">
-    <audio controls autoplay src="data:{{ mime }};base64,{{ audio }}"></audio>
-    <p class="voice-switch">Voice:
-      {% if my_voice %}<a href="/brief?lang={{ lang }}">Bulbul</a> · <b>🎙 My voice</b>
-      {% elif has_voice %}<b>Bulbul</b> · <a href="/brief?lang={{ lang }}&voice=me">🎙 My voice</a>
-      {% else %}<b>Bulbul</b>{% endif %}
-    </p>
-    <p class="brief">{{ text }}</p>
-  </div>
+    <div class="chips">
+      {% for code, label in labels.items() %}
+        <a href="/brief?lang={{ code }}{% if my_voice %}&voice=me{% endif %}" class="{{ 'on' if code == lang }}">{{ label }}</a>
+      {% endfor %}
+    </div>
 
-  <p><a href="/quiz?lang={{ lang }}">🧠 Quick quiz on what you studied →</a></p>
+    <div class="card">
+      <audio controls autoplay src="data:{{ mime }};base64,{{ audio }}"></audio>
+      <div class="chips">
+        {% if my_voice %}
+          <a href="/brief?lang={{ lang }}">🔊 Bulbul</a>
+          <a class="on">🎙 My voice</a>
+        {% elif has_voice %}
+          <a class="on">🔊 Bulbul</a>
+          <a href="/brief?lang={{ lang }}&voice=me">🎙 My voice</a>
+        {% else %}
+          <a class="on">🔊 Bulbul</a>
+        {% endif %}
+      </div>
+      <p class="brief-text">{{ text }}</p>
+    </div>
 
-  <div class="card">
-    <b>🎙 Hear the brief in your own voice</b> <small>(Sarvam Content Studio voice cloning)</small>
-    {% if has_voice %}
-      <p>Your voice is saved. Switch to "My voice" above.</p>
-      <form method="post" action="/api/my-voice/delete"><button>Delete my voice</button></form>
-    {% else %}
-      <p>Read anything aloud for about 12 seconds. Daytally makes a copy of your voice and reads your brief with it, in any language.</p>
-      <label><input type="checkbox" id="consent"> This is my own voice, and I agree to it being cloned</label><br><br>
-      <button id="voiceBtn">🎙 Record 12 seconds</button>
-      <p id="voiceStatus"></p>
-    {% endif %}
-  </div>
+    <p><a class="btn ghost" href="/quiz?lang={{ lang }}">🧠 Quick quiz on what you studied →</a></p>
 
-  <div class="card">
-    <b>Based on these numbers</b>
-    <ul>
-      {% for f in facts %}<li>{{ f }}</li>{% endfor %}
-    </ul>
-  </div>
+    <div class="card">
+      <h2>🎙 Hear the brief in your own voice</h2>
+      <p class="muted small-text">Sarvam Content Studio voice cloning</p>
+      {% if has_voice %}
+        <p>Your voice is saved. Pick "My voice" above.</p>
+        <form method="post" action="/api/my-voice/delete"><button class="grey">Delete my voice</button></form>
+      {% else %}
+        <p>Read anything aloud for about 12 seconds. Daytally makes a copy of your voice and reads your brief with it, in any language.</p>
+        <label class="check"><input type="checkbox" id="consent"> This is my own voice, and I agree to it being cloned</label>
+        <p><button id="voiceBtn">🎙 Record 12 seconds</button></p>
+        <p id="voiceStatus" class="muted"></p>
+      {% endif %}
+    </div>
+
+    <details class="card">
+      <summary>📊 Based on these numbers</summary>
+      <ul class="log">
+        {% for f in facts %}<li>{{ f }}</li>{% endfor %}
+      </ul>
+    </details>
+  </main>
+
   {% if not has_voice %}
   <script>
     const voiceBtn = document.getElementById("voiceBtn");
@@ -61,7 +68,13 @@
         voiceStatus.textContent = "Please tick the box first.";
         return;
       }
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (err) {
+        voiceStatus.textContent = "Please allow the microphone.";
+        return;
+      }
       const recorder = new MediaRecorder(stream);
       const chunks = [];
       recorder.ondataavailable = e => chunks.push(e.data);
@@ -79,12 +92,13 @@
       };
       recorder.start();
       voiceBtn.disabled = true;
+      voiceBtn.classList.add("recording");
       let left = 12;
       voiceStatus.textContent = `Recording... ${left}s`;
       const t = setInterval(() => {
         left--;
         voiceStatus.textContent = `Recording... ${left}s`;
-        if (left <= 0) { clearInterval(t); recorder.stop(); }
+        if (left <= 0) { clearInterval(t); voiceBtn.classList.remove("recording"); recorder.stop(); }
       }, 1000);
     };
   </script>

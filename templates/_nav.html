@@ -1,0 +1,10 @@
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="logo" href="/"><span class="logo-dot">D</span><span class="word">Daytally</span></a>
+    <nav class="nav">
+      {% for path, name in [("/", "Home"), ("/checkin", "🎙 Check-in"), ("/brief", "☀️ Brief"), ("/goals", "🎯 Goals"), ("/quiz", "🧠 Quiz"), ("/statement", "📄 Statement")] %}
+        <a href="{{ path }}" class="{{ 'active' if request.path == path }}">{{ name }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+</header>

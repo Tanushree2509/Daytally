@@ -1,81 +1,91 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% include "_head.html" %}
   <title>Daytally – Goals</title>
-  <style>
-    body { font-family: sans-serif; max-width: 650px; margin: 40px auto; padding: 0 16px; }
-    .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin: 12px 0; }
-    .meter { background: #eee; border-radius: 8px; height: 14px; overflow: hidden; }
-    .fill { height: 100%; background: #2e7d32; }
-    .late { color: #c62828; }
-    .error { color: #c62828; }
-    input, textarea, select { width: 100%; padding: 8px; margin: 4px 0 12px; box-sizing: border-box; }
-    textarea { height: 90px; }
-    button { padding: 10px 20px; border-radius: 30px; border: none; background: #ef6c2f; color: white; cursor: pointer; }
-    button.small { padding: 4px 12px; }
-    button.grey { background: #999; }
-  </style>
 </head>
 <body>
-  <a href="/">← Home</a>
-  <h1>🎯 Goals</h1>
-  <p>Add a goal once. Daytally turns it into a daily plan, tells you each morning what to do, and moves missed steps forward.</p>
+  {% include "_nav.html" %}
+  <main class="page">
 
-  <form class="card" method="POST" onsubmit="document.getElementById('wait').style.display='block'">
-    <b>New goal</b>
-    <label>What's the goal?</label>
-    <input name="title" placeholder="e.g. Read 'Atomic Habits', run a 10K, learn conversational Kannada" required>
-    <label>Deadline</label>
-    <input type="date" name="deadline" min="{{ today }}" required>
-    <label>Minutes per day</label>
-    <select name="minutes">
-      <option>15</option><option selected>30</option><option>45</option><option>60</option><option>90</option>
-    </select>
-    <label>Material (optional): paste a syllabus, chapter list, workout programme…</label>
-    <textarea name="material" placeholder="Chapter 1: ..., Chapter 2: ..."></textarea>
-    <button type="submit">Make my plan</button>
-    <p id="wait" style="display:none">⏳ Sarvam 105B is building your day-by-day plan…</p>
-  </form>
-
-  {% if error %}<p class="error">{{ error }}</p>{% endif %}
-
-  {% for g in goals %}
-    <div class="card">
-      <h3>{{ g.goal.title }}</h3>
-      <p>{{ g.done }} of {{ g.total }} steps done · deadline {{ g.goal.deadline }}</p>
-      <div class="meter"><meter value="{{ g.percent }}" min="0" max="100" style="width: 100%; height: 100%;"></meter></div>
-      {% if g.late_by %}
-        <p class="late">⚠️ At this pace you'll finish {{ g.late_by }} day{{ 's' if g.late_by > 1 }} after the deadline. Add a little time each day to catch up.</p>
-      {% elif g.done < g.total %}
-        <p>✅ On track.</p>
-      {% else %}
-        <p>🎉 Goal complete!</p>
-      {% endif %}
-
-      {% for s in g.today_steps %}
-        {% if s.done %}
-          <p>✅ <b>Today:</b> {{ s.step_text }}</p>
-        {% else %}
-          <form method="POST" action="/goals/step/{{ s.id }}/done">
-            <p>📌 <b>Today:</b> {{ s.step_text }} <button class="small" type="submit">Done</button></p>
-          </form>
-        {% endif %}
-      {% endfor %}
-
-      {% if g.upcoming %}
-        <b>Coming up</b>
-        <ul>
-          {% for s in g.upcoming %}<li>{{ s.day }}: {{ s.step_text }}</li>{% endfor %}
-        </ul>
-      {% endif %}
-
-      <form method="POST" action="/goals/{{ g.goal.id }}/delete" onsubmit="return confirm('Delete this goal?')">
-        <button class="small grey" type="submit">Delete goal</button>
-      </form>
+    <div class="page-head">
+      <h1>🎯 Goals</h1>
+      <p>Add a goal once. Daytally turns it into a daily plan, tells you each morning what to do, and moves missed steps forward.</p>
     </div>
-  {% endfor %}
 
-  <p><a href="/quiz">🧠 Take a quick quiz on what you studied →</a></p>
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+    {% for g in goals %}
+      <div class="card">
+        <div class="card-title">
+          <h2>{{ g.goal.title }}</h2>
+          <span class="muted small-text">deadline {{ g.goal.deadline }}</span>
+        </div>
+        <div class="meter"><div class="fill" data-percent="{{ g.percent }}" style="width: 0%;"></div></div>
+        <p class="muted small-text">{{ g.done }} of {{ g.total }} steps done</p>
+        {% if g.late_by %}
+          <p class="late">⚠️ At this pace you'll finish {{ g.late_by }} day{{ 's' if g.late_by > 1 }} after the deadline. Add a little time each day to catch up.</p>
+        {% elif g.done < g.total %}
+          <p>✅ On track.</p>
+        {% else %}
+          <p>🎉 Goal complete!</p>
+        {% endif %}
+
+        {% for s in g.today_steps %}
+          {% if s.done %}
+            <div class="step"><span>✅ <b>Today:</b> {{ s.step_text }}</span></div>
+          {% else %}
+            <div class="step">
+              <span>📌 <b>Today:</b> {{ s.step_text }}</span>
+              <form method="POST" action="/goals/step/{{ s.id }}/done"><button class="small" type="submit">Done</button></form>
+            </div>
+          {% endif %}
+        {% endfor %}
+
+        {% if g.upcoming %}
+          <details>
+            <summary>Coming up ({{ g.upcoming | length }})</summary>
+            <ul class="log">
+              {% for s in g.upcoming %}<li><span class="muted">{{ s.day }}</span> · {{ s.step_text }}</li>{% endfor %}
+            </ul>
+          </details>
+        {% endif %}
+
+        <form method="POST" action="/goals/{{ g.goal.id }}/delete" onsubmit="return confirm('Delete this goal?')" style="margin-top: 12px;">
+          <button class="small grey" type="submit">Delete goal</button>
+        </form>
+      </div>
+    {% endfor %}
+
+    <form class="card" method="POST" onsubmit="document.getElementById('wait').style.display='block'; this.querySelector('button').disabled = true;">
+      <h2>➕ New goal</h2>
+      <label>What's the goal?</label>
+      <input name="title" placeholder="e.g. Read 'Atomic Habits', run a 10K, learn conversational Kannada" required>
+      <div class="inline">
+        <div style="flex: 1; min-width: 160px;">
+          <label>Deadline</label>
+          <input type="date" name="deadline" min="{{ today }}" required>
+        </div>
+        <div style="flex: 1; min-width: 160px;">
+          <label>Minutes per day</label>
+          <select name="minutes">
+            <option>15</option><option selected>30</option><option>45</option><option>60</option><option>90</option>
+          </select>
+        </div>
+      </div>
+      <label>Material (optional)</label>
+      <textarea name="material" placeholder="Paste a syllabus, chapter list or workout programme. Chapter 1: ..., Chapter 2: ..."></textarea>
+      <p><button type="submit">Make my plan</button></p>
+      <p id="wait" class="muted thinking" style="display:none">⏳ Sarvam 105B is building your day-by-day plan</p>
+    </form>
+
+    {% if goals %}<p><a class="btn ghost" href="/quiz">🧠 Take a quick quiz on what you studied →</a></p>{% endif %}
+  </main>
+
+  <script>
+    requestAnimationFrame(() => {
+      document.querySelectorAll("[data-percent]").forEach(el => el.style.width = Math.min(el.dataset.percent, 100) + "%");
+    });
+  </script>
 </body>
 </html>

@@ -1,56 +1,52 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% include "_head.html" %}
   <title>Daytally – Quiz</title>
-  <style>
-    body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }
-    .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin: 12px 0; }
-    .correct { border-color: #2e7d32; background: #f1f8f1; }
-    .partly { border-color: #ef6c2f; background: #fff4ee; }
-    .wrong { border-color: #c62828; background: #fdeeee; }
-    .langs a { margin-right: 10px; display: inline-block; margin-bottom: 6px; }
-    audio { width: 100%; }
-    button { padding: 8px 16px; border-radius: 30px; border: none; background: #ef6c2f; color: white; cursor: pointer; }
-    button.recording { background: #c62828; }
-    input { width: 60%; padding: 6px; }
-    .error { color: #c62828; }
-  </style>
 </head>
 <body>
-  <a href="/">← Home</a>
-  <h1>🧠 Quick quiz</h1>
+  {% include "_nav.html" %}
+  <main class="page">
 
-  {% if not step %}
-    <p>No study steps yet. <a href="/goals">Add a goal</a> first.</p>
-  {% else %}
-    <p>On: <b>{{ step.step_text }}</b> ({{ step.title }})</p>
-    <p class="langs">Language:
-      {% for code, label in labels.items() %}
-        <a href="/quiz?lang={{ code }}">{% if code == lang %}<b>{{ label }}</b>{% else %}{{ label }}{% endif %}</a>
-      {% endfor %}
-    </p>
-    <p>Listen to each question, then press 🎙 and answer out loud.</p>
+    <div class="page-head">
+      <h1>🧠 Quick quiz</h1>
+      {% if step %}<p>On <b>{{ step.step_text }}</b> ({{ step.title }})</p>{% endif %}
+    </div>
 
-    {% for q in questions %}
-      <div class="card" id="card{{ loop.index0 }}">
-        <p><b>Q{{ loop.index }}.</b> {{ q.q }}</p>
-        <audio controls src="data:audio/wav;base64,{{ q.audio }}"></audio>
-        <p>
-          <button id="rec{{ loop.index0 }}" onclick="record(this)">🎙 Answer</button>
-          or <input id="typed{{ loop.index0 }}" placeholder="type your answer">
-          <button data-index="{{ loop.index0 }}" onclick="sendTyped(this.dataset.index)">Send</button>
-        </p>
-        <div id="res{{ loop.index0 }}"></div>
+    {% if not step %}
+      <div class="card">
+        <p>No study steps yet. Add a goal first, and Daytally will quiz you on each day's step.</p>
+        <a class="btn" href="/goals">🎯 Add a goal</a>
       </div>
     {% else %}
-      <p class="error">Sorry, I couldn't make questions this time. Refresh to try again.</p>
-    {% endfor %}
-  {% endif %}
+      <div class="chips">
+        {% for code, label in labels.items() %}
+          <a href="/quiz?lang={{ code }}" class="{{ 'on' if code == lang }}">{{ label }}</a>
+        {% endfor %}
+      </div>
+      <p class="muted">Listen to each question, then press 🎙 and answer out loud.</p>
+
+      {% for q in questions %}
+        <div class="card" id="card{{ loop.index0 }}">
+          <h2>Q{{ loop.index }}. {{ q.q }}</h2>
+          <audio controls src="data:audio/wav;base64,{{ q.audio }}"></audio>
+          <div class="inline">
+            <button id="rec{{ loop.index0 }}" onclick="record({{ loop.index0 }})">🎙 Answer</button>
+            <input id="typed{{ loop.index0 }}" placeholder="or type your answer"
+                   onkeydown="if (event.key === 'Enter') sendTyped({{ loop.index0 }})">
+            <button class="grey" onclick="sendTyped({{ loop.index0 }})">Send</button>
+          </div>
+          <div id="res{{ loop.index0 }}"></div>
+        </div>
+      {% else %}
+        <p class="error">Sorry, I couldn't make questions this time. Refresh to try again.</p>
+      {% endfor %}
+    {% endif %}
+  </main>
 
   <script>
-    const questions = JSON.parse('{{ questions_json | tojson }}');
-    const quizLang = JSON.parse('{{ lang | tojson }}');
+    const questions = {{ questions_json | tojson }};
+    const lang = {{ lang | tojson }};
     let recorder = null, chunks = [], timer;
 
     async function record(i) {
@@ -59,7 +55,13 @@
         recorder.stop();
         return;
       }
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (err) {
+        document.getElementById("res" + i).innerHTML = `<p class="error">Please allow the microphone, or type your answer.</p>`;
+        return;
+      }
       recorder = new MediaRecorder(stream);
       chunks = [];
       recorder.ondataavailable = e => chunks.push(e.data);
@@ -79,8 +81,10 @@
     }
 
     function sendTyped(i) {
+      const text = document.getElementById("typed" + i).value.trim();
+      if (!text) return;
       const form = new FormData();
-      form.append("text", document.getElementById("typed" + i).value);
+      form.append("text", text);
       send(i, form);
     }
 
@@ -90,7 +94,7 @@
       form.append("q", questions[i].q);
       form.append("a", questions[i].a);
       form.append("lang", lang);
-      res.innerHTML = "<p>Checking…</p>";
+      res.innerHTML = `<p class="muted thinking">Checking</p>`;
       try {
         const r = await fetch("/api/quiz/answer", { method: "POST", body: form });
         const data = await r.json();
@@ -100,12 +104,12 @@
         }
         const icon = { correct: "✅", partly: "🟠", wrong: "❌" }[data.grade] || "";
         card.className = "card " + data.grade;
-        res.innerHTML = `<p>You said: <i>${data.answer}</i></p>
-                         <p>${icon} <b>${data.grade}</b> (Prism: ${data.confidence}% sure)</p>
+        res.innerHTML = `<p class="muted small-text">You said: <i>${data.answer}</i></p>
+                         <p>${icon} <b>${data.grade}</b> <span class="muted small-text">(Prism: ${data.confidence}% sure)</span></p>
                          <p>${data.feedback}</p>`;
         new Audio("data:audio/wav;base64," + data.audio).play();
       } catch (err) {
-        res.innerHTML = `<p class="error">Something went wrong. Check the terminal.</p>`;
+        res.innerHTML = `<p class="error">Something went wrong. Please try again.</p>`;
       }
     }
   </script>

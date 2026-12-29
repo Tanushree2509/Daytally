@@ -1,124 +1,152 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% include "_head.html" %}
   <title>Daytally</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <style>
-    body { font-family: sans-serif; max-width: 700px; margin: 40px auto; padding: 0 16px; }
-    .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin: 12px 0; }
-    .row { display: flex; gap: 12px; }
-    .row .card { flex: 1; text-align: center; }
-    .big { font-size: 28px; font-weight: bold; }
-    .meter { background: #eee; border-radius: 8px; height: 18px; overflow: hidden; }
-    .fill { height: 100%; }
-    .btn { display: inline-block; padding: 12px 20px; border-radius: 30px; background: #ef6c2f;
-           color: white; text-decoration: none; margin-right: 8px; }
-  </style>
 </head>
 <body>
-  <h1>Daytally</h1>
-  <p>Hi {{ user.name }}. Talk once a day. Track money, habits and goals in your language.</p>
+  {% include "_nav.html" %}
+  <main class="page">
 
-  <a class="btn" href="/checkin">🎙 Evening check-in</a>
-  <a class="btn" href="/brief">☀️ Morning brief</a>
-  <a class="btn" href="/statement">📄 Import statement</a>
-  <a class="btn" href="/goals">🎯 Goals</a>
-
-  <!-- food delivery limit meter -->
-  <div class="card">
-    <h3>🍔 Food delivery this month</h3>
-    <p>₹{{ stats.food_spent | round | int }} of ₹{{ stats.food_limit }} ·
-    {% if stats.food_left >= 0 %}₹{{ stats.food_left | round | int }} left
-    {% else %}<b style="color:#c62828">₹{{ (-stats.food_left) | round | int }} over the limit</b>{% endif %}</p>
-    {% if stats.food_percent >= 100 %}{% set color = '#c62828' %}
-    {% elif stats.food_percent >= 80 %}{% set color = '#ef6c2f' %}
-    {% else %}{% set color = '#2e7d32' %}{% endif %}
-    <div class="meter">
-      <div id="food-fill" class="fill" data-percent="{{ stats.food_percent }}" data-color="{{ color }}" style="width: 0%;"></div>
+    <div class="hello">
+      <h1>Hi {{ user.name }} 👋</h1>
+      <p>Talk once a day. Track money, habits and goals in your language.</p>
     </div>
-    <script>
-      const foodFill = document.getElementById("food-fill");
-      foodFill.style.width = `${foodFill.dataset.percent}%`;
-      foodFill.style.background = foodFill.dataset.color;
-    </script>
-  </div>
 
-  <!-- goals -->
-  <div class="card">
-    <h3>🎯 Goals</h3>
-    {% for g in goals %}
-      <p><b>{{ g.goal.title }}</b> · {{ g.done }} of {{ g.total }} steps · deadline {{ g.goal.deadline }}</p>
-      <div class="meter"><div class="fill" data-progress="{{ g.percent }}" style="width: 0%; background: #2e7d32;"></div></div>
-      {% for s in g.today_steps %}
-        {% if s.done %}
-          <p>✅ Today: {{ s.step_text }}</p>
-        {% else %}
-          <form method="POST" action="/goals/step/{{ s.id }}/done">
-            <p>📌 Today: {{ s.step_text }} <button type="submit">Done</button></p>
-          </form>
-        {% endif %}
-      {% endfor %}
-      {% if g.late_by %}
-        <p style="color:#c62828">⚠️ At this pace you'll finish {{ g.late_by }} day{{ 's' if g.late_by > 1 }} after the deadline. Add a little time each day.</p>
-      {% endif %}
-    {% else %}
-      <p>No goals yet.</p>
-    {% endfor %}
-    <p><a href="/goals">Manage goals →</a> · <a href="/quiz">🧠 Take today's quiz →</a></p>
-  </div>
+    <div class="tiles">
+      <a class="tile main" href="/checkin"><span class="icon">🎙</span><b>Check-in</b><span>Talk about your day</span></a>
+      <a class="tile" href="/brief"><span class="icon">☀️</span><b>Morning brief</b><span>Hear how you're doing</span></a>
+      <a class="tile" href="/goals"><span class="icon">🎯</span><b>Goals</b><span>Your daily plan</span></a>
+      <a class="tile" href="/statement"><span class="icon">📄</span><b>Statement</b><span>Import a PDF</span></a>
+    </div>
 
-  <!-- streaks -->
-  <div class="row">
-    {% for name, days in stats.streaks.items() %}
-      <div class="card">
-        <div class="big">🔥 {{ days }}</div>
-        <div>{{ name }} streak (days)</div>
+    <!-- streaks and month total -->
+    <div class="stats">
+      <div class="stat">
+        <div class="big">₹{{ stats.month_total | round | int }}</div>
+        <div class="label">spent this month</div>
       </div>
-    {% endfor %}
-  </div>
-
-  <!-- spend by category -->
-  <div class="card">
-    <h3>💸 Spend this month: ₹{{ stats.month_total | round | int }}</h3>
-    {% if stats.categories %}
-      <canvas id="spendChart" height="220"></canvas>
-    {% else %}
-      <p>No spends yet this month.</p>
-    {% endif %}
-  </div>
-
-  <!-- today's log -->
-  <div class="card">
-    <h3>Today</h3>
-    {% if entries %}
-      <ul>
-      {% for e in entries %}
-        <li>
-          {% if e.kind == 'spend' %}💸 {{ e.category }}: ₹{{ e.amount }} {{ e.note }}
-          {% elif e.kind == 'habit' %}{% if e.amount == 1 %}✅{% else %}❌{% endif %} {{ e.category }}
-          {% elif e.kind == 'study' %}📚 Study {{ e.hours }} h
-          {% elif e.kind == 'work' %}💼 Work {{ e.hours }} h
-          {% elif e.kind == 'task' %}⭐ Tomorrow: {{ e.note }}
-          {% endif %}
-        </li>
+      {% for name, days in stats.streaks.items() %}
+        <div class="stat">
+          <div class="big">🔥 {{ days }}</div>
+          <div class="label">{{ name }} streak (days)</div>
+        </div>
       {% endfor %}
-      </ul>
-    {% else %}
-      <p>No check-in yet today.</p>
-    {% endif %}
-  </div>
+    </div>
+
+    <!-- food delivery limit meter -->
+    <div class="card">
+      <div class="card-title">
+        <h2>🍔 Food delivery this month</h2>
+        <span class="muted small-text">₹{{ stats.food_spent | round | int }} of ₹{{ stats.food_limit }}</span>
+      </div>
+      {% if stats.food_percent >= 100 %}{% set color = '#c62828' %}
+      {% elif stats.food_percent >= 80 %}{% set color = '#ef6c2f' %}
+      {% else %}{% set color = '#2e7d32' %}{% endif %}
+      <div class="meter">
+        <div id="food-fill" class="fill" data-percent="{{ stats.food_percent }}" data-color="{{ color }}" style="width: 0%;"></div>
+      </div>
+      {% if stats.food_left >= 0 %}
+        <p class="muted">₹{{ stats.food_left | round | int }} left</p>
+      {% else %}
+        <p class="late"><b>₹{{ (-stats.food_left) | round | int }} over the limit</b></p>
+      {% endif %}
+    </div>
+
+    <!-- goals -->
+    <div class="card">
+      <div class="card-title">
+        <h2>🎯 Goals</h2>
+        <a class="small-text" href="/goals">Manage →</a>
+      </div>
+      {% for g in goals %}
+        <p><b>{{ g.goal.title }}</b><br>
+          <span class="muted small-text">{{ g.done }} of {{ g.total }} steps · deadline {{ g.goal.deadline }}</span></p>
+        <div class="meter"><div class="fill" data-progress="{{ g.percent }}" style="width: 0%;"></div></div>
+        {% for s in g.today_steps %}
+          {% if s.done %}
+            <div class="step"><span>✅ Today: {{ s.step_text }}</span></div>
+          {% else %}
+            <div class="step">
+              <span>📌 Today: {{ s.step_text }}</span>
+              <form method="POST" action="/goals/step/{{ s.id }}/done"><button class="small" type="submit">Done</button></form>
+            </div>
+          {% endif %}
+        {% endfor %}
+        {% if g.late_by %}
+          <p class="late">⚠️ At this pace you'll finish {{ g.late_by }} day{{ 's' if g.late_by > 1 }} after the deadline. Add a little time each day.</p>
+        {% endif %}
+      {% else %}
+        <p class="muted">No goals yet. <a href="/goals">Add one →</a></p>
+      {% endfor %}
+      {% if goals %}<p><a class="btn ghost" href="/quiz">🧠 Take today's quiz</a></p>{% endif %}
+    </div>
+
+    <!-- spend by category -->
+    <div class="card">
+      <h2>💸 Where the money went</h2>
+      {% if stats.categories %}
+        <div class="chart-box"><canvas id="spendChart"></canvas></div>
+      {% else %}
+        <p class="muted">No spends yet this month.</p>
+      {% endif %}
+    </div>
+
+    <!-- today's log -->
+    <div class="card">
+      <h2>📝 Today</h2>
+      {% if entries %}
+        <ul class="log">
+        {% for e in entries %}
+          <li>
+            {% if e.kind == 'spend' %}💸 {{ e.category }}: <b>₹{{ e.amount }}</b> <span class="muted">{{ e.note }}</span>
+            {% elif e.kind == 'habit' %}{% if e.amount == 1 %}✅{% else %}❌{% endif %} {{ e.category }}
+            {% elif e.kind == 'study' %}📚 Study {{ e.hours }} h
+            {% elif e.kind == 'work' %}💼 Work {{ e.hours }} h
+            {% elif e.kind == 'task' %}⭐ Tomorrow: {{ e.note }}
+            {% endif %}
+          </li>
+        {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">No check-in yet today.</p>
+        <a class="btn" href="/checkin">🎙 Start your check-in</a>
+      {% endif %}
+    </div>
+
+    <p class="footer">Built with Sarvam AI · Saaras · Dictate · Sarvam 105B · Prism · Mayura · Bulbul · Document AI · Content Studio · Token Factory</p>
+  </main>
+
+  <script>
+    // fill the meters after the page loads, so they slide in
+    const foodFill = document.getElementById("food-fill");
+    foodFill.style.background = foodFill.dataset.color;
+    document.querySelectorAll("[data-progress]").forEach(el => el.dataset.percent = el.dataset.progress);
+    requestAnimationFrame(() => {
+      document.querySelectorAll("[data-percent]").forEach(el => el.style.width = Math.min(el.dataset.percent, 100) + "%");
+    });
+  </script>
 
   {% if stats.categories %}
   <script>
-    const spendCategories = JSON.parse('{{ stats.categories | tojson }}');
+    const spendCategories = {{ stats.categories | tojson }};
     new Chart(document.getElementById("spendChart"), {
       type: "doughnut",
       data: {
         labels: Object.keys(spendCategories),
-        datasets: [{ data: Object.values(spendCategories) }]
+        datasets: [{
+          data: Object.values(spendCategories),
+          backgroundColor: ["#ef6c2f", "#2e7d32", "#f2a541", "#3d6fb6", "#9b59b6", "#16a085", "#c62828", "#8d6e63", "#607d8b"],
+          borderWidth: 2,
+          borderColor: "#fff"
+        }]
       },
-      options: { plugins: { legend: { position: "right" } } }
+      options: {
+        cutout: "62%",
+        maintainAspectRatio: false,
+        plugins: { legend: { position: window.innerWidth < 600 ? "bottom" : "right", labels: { usePointStyle: true } } }
+      }
     });
   </script>
   {% endif %}
