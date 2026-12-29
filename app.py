@@ -425,11 +425,21 @@ def make_plan(title, deadline, minutes, material):
 
 # ---------- Sarvam helpers ----------
 
-def speech_to_text(path):
-    """Saaras: audio file -> (text, detected language)"""
+# app and money words Saaras should spell our way (check-ins mix them into every language)
+KEYTERMS = ["Swiggy", "Zomato", "Blinkit", "Zepto", "Uber", "Ola", "Rapido", "Netflix", "Amazon",
+            "Flipkart", "PhonePe", "Paytm", "UPI", "auto", "gym", "rupees"]
+
+
+def speech_to_text(path, lang=None):
+    """Saaras: audio file -> (text, detected language).
+    codemix mode keeps English words like Swiggy and auto in English letters;
+    lang is the language the user picked (None = let Saaras detect it)."""
+    options = {"model": "saaras:v4", "mode": "codemix", "keyterms": KEYTERMS}
+    if lang in LANG_LABELS:
+        options["language_code"] = lang
     with open(path, "rb") as f:
-        result = client.speech_to_text.transcribe(file=f, model="saaras:v4", mode="transcribe")
-    return result.transcript, result.language_code
+        result = client.speech_to_text.transcribe(file=f, **options)
+    return result.transcript, result.language_code or lang
 
 
 # words Dictate should spell our way in long check-ins
@@ -437,10 +447,11 @@ DICTATE_WORDS = [{"word": w} for w in ["Swiggy", "Zomato", "Blinkit", "Zepto", "
                                           "Netflix", "Amazon", "Flipkart", "PhonePe", "Paytm", "UPI", "gym"]]
 
 
-def long_speech_to_text(path):
+def long_speech_to_text(path, lang=None):
     """Dictate: check-ins longer than 30 seconds (up to 3 minutes) -> (text, detected language)"""
     with open(path, "rb") as f:
-        job = client.dictate.jobs.create(file=("checkin.webm", f, "audio/webm"), language_code="auto",
+        job = client.dictate.jobs.create(file=("checkin.webm", f, "audio/webm"),
+                                         language_code=lang if lang in LANG_LABELS else "auto",
                                          mode="codemix", style={"preset": "clean"}, vocabulary=DICTATE_WORDS)
     try:
         for _ in range(60):  # wait up to 2 minutes
@@ -714,12 +725,15 @@ def api_checkin():
     if "audio" in request.files:
         request.files["audio"].save("checkin.webm")
         seconds = float(request.form.get("seconds") or 0)
+        spoken = request.form.get("lang")  # language picked on the page, or "auto"
+        if seconds and seconds < 1.5:
+            return jsonify({"error": "That was too short to hear. Tap, speak, then tap again to stop."}), 400
         try:
             if seconds > 28:
-                transcript, lang = long_speech_to_text("checkin.webm")  # Dictate: long check-ins
+                transcript, lang = long_speech_to_text("checkin.webm", spoken)  # Dictate: long check-ins
                 heard_by = "Dictate"
             else:
-                transcript, lang = speech_to_text("checkin.webm")  # Saaras: up to 30 seconds
+                transcript, lang = speech_to_text("checkin.webm", spoken)  # Saaras: up to 30 seconds
                 heard_by = "Saaras"
         except Exception as e:
             print("speech error:", e)
@@ -955,7 +969,7 @@ def api_quiz_answer():
     lang = request.form.get("lang", "en-IN")
     if "audio" in request.files:
         request.files["audio"].save("answer.webm")
-        answer, _ = speech_to_text("answer.webm")
+        answer, _ = speech_to_text("answer.webm", lang)
     else:
         answer = request.form.get("text", "")
     if not answer or not answer.strip():

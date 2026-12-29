@@ -14,6 +14,15 @@
     </div>
 
     <div class="card mic-area">
+      <p>
+        <label for="speakLang">I'm speaking</label>
+        <select id="speakLang">
+          <option value="auto">✨ Detect automatically</option>
+          {% for code, label in labels.items() %}
+            <option value="{{ code }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </p>
       <button id="recordBtn"><span class="mic">🎙</span><span id="btnLabel">Start</span></button>
       <p id="status">Tap and talk for up to 3 minutes</p>
       <p class="muted small-text">Short check-ins are heard by Saaras, longer ones by Sarvam Dictate.</p>
@@ -44,6 +53,11 @@
     const typedBox = document.getElementById("typed");
     langSelect.onchange = () => { typedBox.placeholder = languageSamples[langSelect.value] || ""; };
 
+    // remember which language you speak, so you only pick it once
+    const speakLang = document.getElementById("speakLang");
+    speakLang.value = localStorage.getItem("speakLang") || "auto";
+    speakLang.onchange = () => localStorage.setItem("speakLang", speakLang.value);
+
     const btn = document.getElementById("recordBtn");
     const btnLabel = document.getElementById("btnLabel");
     const statusText = document.getElementById("status");
@@ -62,7 +76,10 @@
       }
       let stream;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        // one clean mic channel: the browser removes echo and background noise and evens out the volume
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
       } catch (err) {
         setStatus("Please allow the microphone, or type your check-in below.");
         return;
@@ -77,10 +94,15 @@
         stream.getTracks().forEach(t => t.stop());
         btnLabel.textContent = "Start";
         btn.classList.remove("recording");
+        if (seconds < 1.5) {
+          setStatus("That was too short. Tap, speak, then tap again to stop.");
+          return;
+        }
         const blob = new Blob(chunks, { type: "audio/webm" });
         const form = new FormData();
         form.append("audio", blob, "checkin.webm");
         form.append("seconds", seconds.toFixed(1));
+        form.append("lang", speakLang.value);
         send(form, seconds > 28 ? "Long check-in: Sarvam Dictate is reading it" : "Thinking");
       };
       recorder.start();
