@@ -5,7 +5,15 @@
 Built for the Sarvam Year-End Hackathon (Dec 25–30, 2026) · Track: Open Initiative
 
 🔗 **Live demo:** https://daytally.onrender.com
-*(Free hosting: the first visit can take about 50 seconds to wake up. Sample data is preloaded.)*
+*(Free hosting: the first visit can take about 50 seconds to wake up. Sample data is preloaded. No login needed.)*
+
+📦 **Code:** https://github.com/Tanushree2509/Daytally (public)
+
+**At a glance**
+- **What it does:** you talk about your day; Daytally logs your spends, habits and study hours, and speaks a morning brief back to you in your language. [Details](#the-idea)
+- **How to run it:** [How to run locally](#how-to-run-locally)
+- **Sarvam products used (10):** Saaras, Sarvam Dictate, Sarvam 105B, Sarvam Prism, Mayura, Bulbul, Document AI, Token Factory, Content Studio, Voice Agents. [What each one does](#built-on-sarvam)
+- **No keys in the code:** all API keys are read from environment variables. [Security](#security)
 
 ---
 
@@ -34,6 +42,9 @@ Daytally logs: food delivery ₹340, travel ₹60, gym missed, study 2 h, tomorr
 | [Dashboard](https://daytally.onrender.com) | Spend by category, food-delivery limit meter, habit streaks |
 | [Evening check-in](https://daytally.onrender.com/checkin) | Press the mic and talk about your day, or click **Send** to try the example |
 | [Morning brief](https://daytally.onrender.com/brief) | Hear your brief; switch between 10 Indian languages and English |
+| [Goals](https://daytally.onrender.com/goals) | Add a goal and a deadline; Daytally makes a day-by-day plan you can tick off |
+| [Quiz](https://daytally.onrender.com/quiz) | Three spoken questions on your last study step; answer out loud and get it graded |
+| [Talk](https://daytally.onrender.com/talk) | Call Daytally Buddy, a live voice agent (allow the microphone; works best in Chrome) |
 | [Import statement](https://daytally.onrender.com/statement) | Upload a statement PDF, or use the [sample statement](https://daytally.onrender.com/static/sample_statement.pdf) (fake data) |
 
 ## Features
@@ -44,7 +55,9 @@ Daytally logs: food delivery ₹340, travel ₹60, gym missed, study 2 h, tomorr
 - ☀️ **Spoken morning brief** in your language, in a Bulbul voice or **in your own cloned voice**
 - 📄 **Statement import:** reads every transaction from a PDF, fills in forgotten spends, and replaces spoken numbers with real ones so nothing is counted twice
 - 💡 **One concrete saving tip** after each import, spoken aloud
-- 🎯 Goal coach with a daily plan and spoken quiz *(in progress)*
+- 🎯 **Goal coach:** a day-by-day study plan for any goal and deadline, with steps you tick off
+- 🧠 **Spoken quiz:** three questions on what you studied; answer by voice and Sarvam Prism grades it
+- 🗣 **Talk to Daytally Buddy:** a live voice conversation for tips and a quick reflection on your day
 
 ## Languages
 Every part of Daytally works in **10 Indian languages + English**: the check-in (Saaras), the spoken replies, warnings and tips (Mayura + Bulbul), the morning brief and the quiz.
@@ -63,8 +76,8 @@ Sarvam is the whole pipeline, not one API call: speech in, understanding, decisi
 |---|---|---|
 | Hear the check-in | **Saaras** (speech-to-text) | Turns a voice note in any Indian language, or a mix, into text |
 | Hear long check-ins | **Sarvam Dictate** | Check-ins longer than 30 seconds (up to 3 minutes) go to a Dictate job, which returns clean text with brand names like Swiggy spelled right |
-| Understand it | **Sarvam 105B** (LLM) | Pulls out spends, habits, hours and tasks as JSON; categorises transactions; writes the brief and saving tip |
-| Judge a spend | **Sarvam Prism** (decisions) | Answers "Is this an impulse spend?" with a probability, so warnings are calibrated, not guessed |
+| Understand it | **Sarvam 105B** (LLM) | Pulls out spends, habits, hours and tasks as JSON; writes the brief, saving tip, goal plans and quiz questions |
+| Judge a spend | **Sarvam Prism** (decisions) | Answers "Is this an impulse spend?" with a probability, so warnings are calibrated, not guessed; also grades spoken quiz answers |
 | Read a statement | **Document AI** | Extracts every transaction from a bank/UPI statement PDF |
 | Switch languages | **Mayura / Sarvam Translate** | Translates warnings and tips into the user's language |
 | Speak | **Bulbul** (text-to-speech) | Reads replies, warnings, tips and the morning brief aloud |
@@ -86,6 +99,11 @@ Morning:   SQLite → Python stats → Sarvam 105B (writes brief) → Bulbul →
 
 Statement: PDF → Document AI → transactions → Sarvam 105B (categories) → SQLite
                                             → saving tip → Mayura → Bulbul
+
+Goals:     Goal + deadline → Sarvam 105B (daily plan) → quiz questions → Bulbul
+           Spoken answer → Saaras → Sarvam Prism (grade) → Mayura → Bulbul
+
+Talk:      Browser mic ⇄ Voice Agents (Daytally Buddy), through a short-lived link from the server
 ```
 
 ## Tech stack
@@ -97,12 +115,18 @@ daytally/
 ├── app.py                    # Flask app, database, Sarvam calls
 ├── test_sarvam.py            # quick test of Bulbul, Saaras and Sarvam 105B
 ├── requirements.txt
+├── .gitignore                # keeps .env, the database and recordings out of git
 ├── static/
+│   ├── style.css
 │   └── sample_statement.pdf  # fake statement for trying the import
 └── templates/
+    ├── _head.html, _nav.html # shared header and top bar
     ├── index.html            # dashboard
     ├── checkin.html          # voice check-in
     ├── brief.html            # morning brief
+    ├── goals.html            # goal plans
+    ├── quiz.html             # spoken quiz
+    ├── talk.html             # Daytally Buddy voice agent
     └── statement.html        # statement import
 ```
 
@@ -114,19 +138,25 @@ python -m venv venv
 venv\Scripts\activate          # on Mac/Linux: source venv/bin/activate
 pip install -r requirements.txt
 ```
-Create a `.env` file:
+Get your own keys from the [Sarvam dashboard](https://indus.sarvam.ai/key-management), then create a file named `.env` in the project folder (it is already in `.gitignore`, so it never gets committed):
 ```
-SARVAM_API_KEY=your_key_here
-SARVAM_AGENTS_KEY=your_voice_agents_key
+SARVAM_API_KEY=your_sarvam_api_key
+SARVAM_AGENTS_KEY=your_voice_agents_key    # optional: only the Talk page needs it
 ```
 Then:
 ```
 python app.py           # open http://127.0.0.1:5000
 ```
+Requirements: Python 3.11 (tested) and a microphone for the voice pages. Use Chrome or Edge for recording.
 On first run, the app fills the database with 14 days of sample data so the dashboard isn't empty.
 
 **Deploy (Render):** Build command `pip install -r requirements.txt`, start command `gunicorn app:app --timeout 180`, environment variables `SARVAM_API_KEY` and `SARVAM_AGENTS_KEY` (the Voice Agents key, from the Voice Agents dashboard).
 
+## Security
+- **No API keys or passwords are in the code or the git history.** `app.py` reads them from environment variables (`SARVAM_API_KEY`, `SARVAM_AGENTS_KEY`), loaded from a local `.env` file or set on the host.
+- `.gitignore` excludes `.env`, the SQLite database, voice recordings and uploaded statements.
+- The Voice Agents key never reaches the browser. The Talk page asks the server for a short-lived call link; the server only forwards that one request and limits it to 10 calls an hour per visitor.
+- Voice cloning only uses a voice the user records themselves, after a consent tick, and one tap deletes it.
 
 ---
 *The sample statement in this repo is fake data made for the demo.*
