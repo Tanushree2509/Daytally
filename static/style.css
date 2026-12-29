@@ -44,7 +44,7 @@ p { margin: 8px 0; }
   border-bottom: 1px solid var(--line);
 }
 .topbar-inner {
-  max-width: 760px; margin: 0 auto; padding: 10px 16px;
+  max-width: 840px; margin: 0 auto; padding: 10px 16px;  /* a little wider than the page, so all 7 tabs fit */
   display: flex; align-items: center; gap: 16px;
 }
 .logo {
@@ -59,7 +59,7 @@ p { margin: 8px 0; }
 .nav::-webkit-scrollbar { display: none; }
 .nav a {
   color: var(--muted); text-decoration: none; white-space: nowrap;
-  padding: 7px 12px; border-radius: 999px; font-size: 15px;
+  padding: 7px 11px; border-radius: 999px; font-size: 15px;
 }
 .nav a:hover { background: #f1ebe4; color: var(--ink); }
 .nav a.active { background: var(--ink); color: white; }
@@ -193,8 +193,11 @@ td.n { text-align: right; font-weight: 600; }
 /* ---------- phones ---------- */
 @media (max-width: 600px) {
   h1 { font-size: 24px; }
-  .topbar-inner { gap: 10px; }
-  .logo span.word { display: none; }
+  /* phones: tabs wrap onto two rows under the logo, so none is cut off */
+  .topbar { position: static; }
+  .topbar-inner { flex-wrap: wrap; gap: 6px; padding: 8px 10px; }
+  .nav { flex-wrap: wrap; overflow: visible; gap: 2px; }
+  .nav a { padding: 6px 9px; font-size: 14px; }
   .tiles { grid-template-columns: repeat(2, 1fr); }
   .card { padding: 15px; }
   .brief-text { font-size: 17px; }
