@@ -3,6 +3,7 @@ import json
 import time
 import random
 import sqlite3
+import httpx
 from datetime import date, datetime, timedelta
 from dotenv import load_dotenv
 from flask import Flask, render_template, request, jsonify, redirect
@@ -13,6 +14,13 @@ client = SarvamAI(api_subscription_key=os.environ["SARVAM_API_KEY"])
 
 app = Flask(__name__)
 DB = "daytally.db"
+
+# Daytally Buddy, the voice agent built in Sarvam Voice Agents (Samvaad)
+AGENT_ORG = "01a2a75c-a72f-7f5a-9ae8-cdc8bc49c5ad"
+AGENT_WORKSPACE = "01a2a75c-a737-7b45-945e-85e9bebfb678"
+AGENT_APP = "Conversatio-a86bd413-430e"
+AGENT_URL_PATH = f"orgs/{AGENT_ORG}/workspaces/{AGENT_WORKSPACE}/apps/{AGENT_APP}/url"
+agent_calls = {}  # ip -> times a call was started, for a simple rate limit
 
 # languages Bulbul can speak
 TTS_LANGS = ["hi-IN", "bn-IN", "ta-IN", "te-IN", "gu-IN", "kn-IN",
@@ -967,6 +975,39 @@ def api_quiz_answer():
         feedback += " " + correct
     return jsonify({"answer": answer, "grade": grade, "confidence": confidence,
                     "feedback": feedback, "audio": text_to_speech(feedback, lang)})
+
+
+@app.route("/talk")
+def talk():
+    return render_template("talk.html", org=AGENT_ORG, workspace=AGENT_WORKSPACE, app_id=AGENT_APP,
+                           ready=bool(os.getenv("SARVAM_AGENTS_KEY")))
+
+
+# the voice widget asks this route for a short-lived call link;
+# the Voice Agents key stays on the server and never reaches the browser
+@app.route("/api/sarvam/<path:sub>")
+def voice_agent_link(sub):
+    if sub != AGENT_URL_PATH:
+        return jsonify({"error": "Not allowed"}), 403
+    key = os.getenv("SARVAM_AGENTS_KEY")
+    if not key:
+        return jsonify({"error": "Voice agent is not set up yet"}), 503
+
+    # at most 10 calls per hour from one visitor
+    ip = request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[0]
+    now = time.time()
+    recent = [t for t in agent_calls.get(ip, []) if now - t < 3600]
+    if len(recent) >= 10:
+        return jsonify({"error": "Too many calls, please try again later"}), 429
+    agent_calls[ip] = recent + [now]
+
+    try:
+        r = httpx.get("https://apps.sarvam.ai/api/app-runtime/" + sub, params=request.args,
+                      headers={"X-API-Key": key}, timeout=20)
+    except Exception as e:
+        print("Voice agent error:", e)
+        return jsonify({"error": "Could not reach the voice agent"}), 502
+    return r.content, r.status_code, {"Content-Type": r.headers.get("content-type", "application/json")}
 
 
 # runs on start-up, both locally and on Render (gunicorn doesn't run the __main__ block)

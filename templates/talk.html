@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  {% include "_head.html" %}
+  <title>Daytally – Talk to Daytally Buddy</title>
+</head>
+<body>
+  {% include "_nav.html" %}
+  <main class="page">
+
+    <div class="page-head">
+      <h1>🗣 Talk to Daytally Buddy</h1>
+      <p>A live voice agent. Just talk, like a phone call, in English, Hindi, Kannada, Tamil or Telugu.</p>
+    </div>
+
+    <div class="card mic-area">
+      {% if ready %}
+        <button id="recordBtn"><span class="mic">📞</span><span id="btnLabel">Call</span></button>
+        <p id="status">Tap to start a call with Daytally Buddy</p>
+      {% else %}
+        <p>The voice agent isn't switched on here yet (the Voice Agents key is missing).</p>
+      {% endif %}
+      <p class="muted small-text">Built with Sarvam Voice Agents. Daytally Buddy never asks for bank details, passwords or OTPs.</p>
+    </div>
+
+    <div class="card">
+      <h2>What you can ask</h2>
+      <div class="step">💬 "How does Daytally work?"</div>
+      <div class="step">💰 "Give me one tip to spend less on food delivery."</div>
+      <div class="step">📚 "How do I stick to my study goal?"</div>
+      <div class="step">🌙 "Let's reflect on my day." It asks how your day went, what you spent on, and one thing you're proud of.</div>
+    </div>
+
+    <div class="card" id="chatCard" style="display:none">
+      <h2>Conversation</h2>
+      <ul class="log" id="chat"></ul>
+    </div>
+  </main>
+
+  {% if ready %}
+  <script type="module">
+    import { ConversationAgent, BrowserAudioInterface, InteractionType }
+      from "https://cdn.jsdelivr.net/npm/@sarvam/voice-agents-sdk@0.0.42/browser/+esm";
+
+    const btn = document.getElementById("recordBtn");
+    const btnLabel = document.getElementById("btnLabel");
+    const statusText = document.getElementById("status");
+    const chat = document.getElementById("chat");
+    let agent = null;
+
+    function setStatus(text, thinking) {
+      statusText.textContent = text;
+      statusText.className = thinking ? "thinking" : "";
+    }
+
+    function addLine(who, text) {
+      document.getElementById("chatCard").style.display = "block";
+      const li = document.createElement("li");
+      li.innerHTML = "<b></b> ";
+      li.querySelector("b").textContent = who + ":";
+      li.append(text);
+      chat.appendChild(li);
+    }
+
+    function callEnded() {
+      agent = null;
+      btn.classList.remove("recording");
+      btnLabel.textContent = "Call";
+      btn.disabled = false;
+      setStatus("Call ended. Tap to talk again.");
+    }
+
+    btn.addEventListener("click", async () => {
+      if (agent) {                       // already on a call: hang up
+        btn.disabled = true;
+        await agent.stop().catch(() => {});
+        callEnded();
+        return;
+      }
+      btn.disabled = true;
+
+      // ask for the microphone first, so a "blocked" mic gets a clear message
+      try {
+        const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mic.getTracks().forEach(t => t.stop());
+      } catch (err) {
+        btn.disabled = false;
+        setStatus("Please allow the microphone (click the 🔒 next to the address) and try again.");
+        return;
+      }
+
+      setStatus("Connecting", true);
+      try {
+        // apiKey stays empty: our server (/api/sarvam/) adds the Voice Agents key
+        agent = new ConversationAgent({
+          apiKey: "",
+          baseUrl: "/api/sarvam/",
+          config: {
+            org_id: {{ org | tojson }},
+            workspace_id: {{ workspace | tojson }},
+            app_id: {{ app_id | tojson }},
+            user_identifier: "daytally-web",
+            user_identifier_type: "custom",
+            interaction_type: InteractionType.CALL,
+            input_sample_rate: 16000,
+            output_sample_rate: 16000
+          },
+          audioInterface: new BrowserAudioInterface(),
+          transcriptCallback: async (msg) => {
+            const text = msg.content || msg.text;
+            if (text) addLine(String(msg.role).toLowerCase().includes("user") ? "You" : "Buddy", text);
+          },
+          stateCallback: async (state) => {
+            const s = String(state).toLowerCase();
+            if (s.includes("listening")) setStatus("🎧 Listening… just talk");
+            if (s.includes("speaking")) setStatus("🗣 Buddy is speaking");
+          },
+          endCallback: async () => callEnded()
+        });
+        await agent.start();
+        if (!(await agent.waitForConnect(10))) throw new Error("timeout");
+        btn.classList.add("recording");
+        btnLabel.textContent = "Hang up";
+        btn.disabled = false;
+        setStatus("🎧 Connected. Say hi!");
+      } catch (err) {
+        console.error(err);
+        if (agent) await agent.stop().catch(() => {});
+        callEnded();
+        setStatus(String(err).includes("Permission") || String(err).includes("NotAllowed")
+          ? "Please allow the microphone and try again."
+          : "Couldn't connect to Daytally Buddy. Please try again.");
+      }
+    });
+  </script>
+  {% endif %}
+</body>
+</html>

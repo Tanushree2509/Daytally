@@ -70,6 +70,7 @@ Sarvam is the whole pipeline, not one API call: speech in, understanding, decisi
 | Speak | **Bulbul** (text-to-speech) | Reads replies, warnings, tips and the morning brief aloud |
 | Sort statement spends | **Token Factory** (Gemma 4, open-weight) | Each bank-statement line is sorted into a category (food delivery, rent, subscriptions...) by a fast, cheap open model; Sarvam 105B is the fallback |
 | Speak in your own voice | **Content Studio** (instant voice cloning) | Record 12 seconds once (with consent); the morning brief is then read in your own voice, in any of the 10 languages. One tap deletes the voice. |
+| Talk to Daytally Buddy | **Voice Agents** (Samvaad) | A live voice agent you can talk to in the browser: it explains Daytally, gives budgeting, study and habit tips, and runs a quick 3-question reflection on your day, in English, Hindi, Kannada, Tamil or Telugu. The Voice Agents key stays on the server: the page only gets a short-lived call link. |
 
 **Design choices**
 - **Python does the maths, the LLM does the words.** Totals, streaks and money left are calculated in code, so the brief never gets a number wrong.
@@ -116,6 +117,7 @@ pip install -r requirements.txt
 Create a `.env` file:
 ```
 SARVAM_API_KEY=your_key_here
+SARVAM_AGENTS_KEY=your_voice_agents_key
 ```
 Then:
 ```
@@ -123,7 +125,7 @@ python app.py           # open http://127.0.0.1:5000
 ```
 On first run, the app fills the database with 14 days of sample data so the dashboard isn't empty.
 
-**Deploy (Render):** Build command `pip install -r requirements.txt`, start command `gunicorn app:app --timeout 180`, environment variable `SARVAM_API_KEY`.
+**Deploy (Render):** Build command `pip install -r requirements.txt`, start command `gunicorn app:app --timeout 180`, environment variables `SARVAM_API_KEY` and `SARVAM_AGENTS_KEY` (the Voice Agents key, from the Voice Agents dashboard).
 
 
 ---
